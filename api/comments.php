@@ -61,6 +61,9 @@ function addComment($pdo) {
     if (!is_logged_in()) {
         return ['success' => false, 'message' => 'Vui lòng đăng nhập'];
     }
+    if (is_admin_user()) {
+        return ['success' => false, 'message' => 'Quản trị viên không được phép bình luận'];
+    }
     
     $post_id = (int)($_POST['post_id'] ?? 0);
     $content = trim($_POST['content'] ?? '');
@@ -176,6 +179,9 @@ function likeComment($pdo) {
     if (!is_logged_in()) {
         return ['success' => false, 'message' => 'Vui lòng đăng nhập'];
     }
+    if (is_admin_user()) {
+        return ['success' => false, 'message' => 'Quản trị viên không được phép thích bình luận'];
+    }
     
     $comment_id = (int)($_POST['comment_id'] ?? 0);
     $reaction = $_POST['reaction'] ?? 'like';
@@ -226,6 +232,9 @@ function likeComment($pdo) {
 function reportComment($pdo) {
     if (!is_logged_in()) {
         return ['success' => false, 'message' => 'Vui lòng đăng nhập'];
+    }
+    if (is_admin_user()) {
+        return ['success' => false, 'message' => 'Quản trị viên không được phép báo cáo bình luận'];
     }
     
     $comment_id = (int)($_POST['comment_id'] ?? 0);

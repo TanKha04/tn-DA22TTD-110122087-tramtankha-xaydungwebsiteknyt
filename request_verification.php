@@ -101,8 +101,8 @@ function handle_upload(string $fieldName, string $prefix): ?string {
         throw new RuntimeException('Chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP.');
     }
 
-    if ($_FILES[$fieldName]['size'] > 5 * 1024 * 1024) {
-        throw new RuntimeException('Mỗi ảnh tối đa 5MB.');
+    if ($_FILES[$fieldName]['size'] > 20 * 1024 * 1024) {
+        throw new RuntimeException('Mỗi ảnh tối đa 20MB.');
     }
 
     $targetDir = __DIR__ . '/uploads/verification_docs';
@@ -136,8 +136,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cardPath = handle_upload('document_card', 'card');
         $internPath = handle_upload('document_internship', 'internship');
 
-        if (!$cardPath && !$latestRequest) {
-            throw new RuntimeException('Vui lòng tải ảnh thẻ sinh viên.');
+        $hasCard = $cardPath || ($latestRequest && !empty($latestRequest['document_card']));
+        $hasIntern = $internPath || ($latestRequest && !empty($latestRequest['document_internship']));
+
+        if (!$hasCard || !$hasIntern) {
+            throw new RuntimeException('Vui lòng tải lên đầy đủ cả ảnh thẻ sinh viên và chứng chỉ/giấy xác nhận thực tập.');
         }
 
         if ($latestRequest && $latestRequest['status'] === 'pending') {
@@ -470,7 +473,40 @@ endif; ?>
         display: none;
     }
 }
+
+/* Custom Map picker styling overrides */
+.form-floating-custom .input-group .form-control {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 12px !important;
+    border-bottom-left-radius: 12px !important;
+    flex: 1;
+}
+.form-floating-custom .input-group .btn {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    border-top-right-radius: 12px !important;
+    border-bottom-right-radius: 12px !important;
+    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+    border: none;
+    color: #fff;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+    transition: all 0.3s;
+}
+.form-floating-custom .input-group .btn:hover {
+    transform: translateY(0);
+    box-shadow: 0 6px 15px rgba(59, 130, 246, 0.3);
+    opacity: 0.9;
+}
+.leaflet-container {
+    font-family: inherit !important;
+}
 </style>
+
+<!-- Leaflet Map Picker Library -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <div class="verification-page">
     <div class="verification-container">
@@ -579,9 +615,14 @@ endif; ?>
 
                         <div class="form-floating-custom">
                             <label>Địa chỉ <span class="required">*</span></label>
-                            <input type="text" name="address" class="form-control" required 
-                                placeholder="Nhập địa chỉ hiện tại"
-                                value="<?php echo htmlspecialchars($_POST['address'] ?? ($latestRequest['address'] ?? ($userInfo['location'] ?? ''))); ?>">
+                            <div class="input-group">
+                                <input type="text" name="address" id="addressInput" class="form-control" required 
+                                    placeholder="Nhập địa chỉ hiện tại"
+                                    value="<?php echo htmlspecialchars($_POST['address'] ?? ($latestRequest['address'] ?? ($userInfo['location'] ?? ''))); ?>">
+                                <button type="button" class="btn btn-primary px-3" onclick="openMapModal()" style="border-top-right-radius: 12px; border-bottom-right-radius: 12px; font-weight: 600; display: flex; align-items: center; gap: 0.35rem;">
+                                    <i class="bi bi-geo-alt-fill"></i> Chọn từ bản đồ
+                                </button>
+                            </div>
                         </div>
 
                         <div class="form-floating-custom">
@@ -628,9 +669,11 @@ endif; ?>
                                     <div class="upload-icon">
                                         <i class="bi bi-file-earmark-text-fill"></i>
                                     </div>
-                                    <h6>Giấy xác nhận thực tập</h6>
-                                    <p>Không bắt buộc</p>
-                                    <input type="file" name="document_internship" id="documentInternship" accept="image/*">
+                                    <h6>Giấy xác nhận thực tập / Chứng chỉ <span class="text-danger">*</span></h6>
+                                    <p>Kéo thả hoặc click để chọn ảnh</p>
+                                    <input type="file" name="document_internship" id="documentInternship" 
+                                        <?php echo ($latestRequest && $latestRequest['document_internship']) ? '' : 'required'; ?> 
+                                        accept="image/*">
                                 </div>
                                 <?php if ($latestRequest && $latestRequest['document_internship']): ?>
                                     <div class="upload-preview">
@@ -694,6 +737,192 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+</script>
+
+<!-- Map Picker Modal -->
+<div class="modal fade" id="mapModal" tabindex="-1" aria-labelledby="mapModalLabel" aria-hidden="true" style="z-index: 1060;">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 20px; overflow: hidden; border: none; box-shadow: 0 20px 50px rgba(0,0,0,0.15);">
+            <div class="modal-header bg-light py-3 px-4" style="border-bottom: 1px solid #e2e8f0;">
+                <h5 class="modal-title fw-bold text-dark" id="mapModalLabel">
+                    <i class="bi bi-map-fill text-primary me-2"></i> Chọn vị trí trên bản đồ
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0 position-relative">
+                <!-- Search bar inside map -->
+                <div class="map-search-bar" style="position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; display: flex; gap: 0.5rem; background: #fff; padding: 0.5rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); border: 1px solid #cbd5e1;">
+                    <input type="text" id="mapSearchInput" class="form-control border-0 py-2 shadow-none" placeholder="Tìm kiếm địa điểm (VD: Đại học Trà Vinh)..." style="font-size: 0.95rem; background: transparent; height: auto;" />
+                    <button type="button" class="btn btn-primary px-3 fw-bold" onclick="searchAddress()" style="border-radius: 8px; background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); border: none;">Tìm kiếm</button>
+                </div>
+                <div id="mapContainer" style="width: 100%; height: 450px; z-index: 1;"></div>
+                <div class="address-preview-box" style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 0.25rem;">
+                    <div style="font-size: 0.8rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Vị trí đã chọn</div>
+                    <div id="selectedAddressText" style="font-size: 0.95rem; color: #1e293b; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="bi bi-geo-alt-fill text-danger fs-5"></i> <span id="addressTextSpan">Đang lấy vị trí hiện tại của bạn...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light py-3 px-4" style="border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline-secondary fw-semibold px-4 py-2" data-bs-dismiss="modal" style="border-radius: 10px;">Hủy bỏ</button>
+                <button type="button" class="btn btn-primary fw-bold px-4 py-2" onclick="confirmMapLocation()" style="border-radius: 10px; background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); border: none; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);">Xác nhận vị trí</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let map = null;
+let marker = null;
+let currentCoords = [10.2917, 106.3663]; // Default: Tra Vinh province coordinate center
+let tempSelectedAddress = '';
+
+function openMapModal() {
+    const mapModal = new bootstrap.Modal(document.getElementById('mapModal'));
+    mapModal.show();
+    
+    // Initialize map on modal shown (Leaflet requires container to be visible to render correctly)
+    const modalEl = document.getElementById('mapModal');
+    modalEl.removeEventListener('shown.bs.modal', initLeafletMap);
+    modalEl.addEventListener('shown.bs.modal', initLeafletMap);
+}
+
+function initLeafletMap() {
+    if (map !== null) {
+        map.invalidateSize();
+        // định vị lại vị trí hiện tại
+        getCurrentLocation();
+        return;
+    }
+    
+    // Create map
+    map = L.map('mapContainer').setView(currentCoords, 15);
+    
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    
+    // Create draggable marker
+    marker = L.marker(currentCoords, { draggable: true }).addTo(map);
+    
+    // Geocode initial position
+    reverseGeocode(currentCoords[0], currentCoords[1]);
+    
+    // Event listeners
+    marker.on('dragend', function(e) {
+        const position = marker.getLatLng();
+        reverseGeocode(position.lat, position.lng);
+    });
+    
+    map.on('click', function(e) {
+        marker.setLatLng(e.latlng);
+        reverseGeocode(e.latlng.lat, e.latlng.lng);
+    });
+    
+    // Get geolocation
+    getCurrentLocation();
+}
+
+function getCurrentLocation() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            const newCoords = [lat, lng];
+            
+            if (map && marker) {
+                map.setView(newCoords, 16);
+                marker.setLatLng(newCoords);
+                reverseGeocode(lat, lng);
+            } else {
+                currentCoords = newCoords;
+            }
+        }, function(error) {
+            console.warn('Geolocation error:', error.message);
+        });
+    }
+}
+
+function reverseGeocode(lat, lng) {
+    document.getElementById('addressTextSpan').textContent = 'Đang giải mã tọa độ thành địa chỉ...';
+    
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.display_name) {
+                // Clear some redundant suffixes like "Việt Nam" if present, to keep it neat
+                let cleanAddress = data.display_name;
+                cleanAddress = cleanAddress.replace(/, Việt Nam$/, '');
+                tempSelectedAddress = cleanAddress;
+                document.getElementById('addressTextSpan').textContent = cleanAddress;
+            } else {
+                tempSelectedAddress = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                document.getElementById('addressTextSpan').textContent = tempSelectedAddress;
+            }
+        })
+        .catch(error => {
+            console.error('Nominatim error:', error);
+            tempSelectedAddress = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            document.getElementById('addressTextSpan').textContent = tempSelectedAddress;
+        });
+}
+
+function searchAddress() {
+    const query = document.getElementById('mapSearchInput').value.trim();
+    if (!query) return;
+    
+    document.getElementById('addressTextSpan').textContent = 'Đang tìm kiếm...';
+    
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&accept-language=vi`)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.length > 0) {
+                const lat = parseFloat(data[0].lat);
+                const lon = parseFloat(data[0].lon);
+                const newCoords = [lat, lon];
+                
+                map.setView(newCoords, 16);
+                marker.setLatLng(newCoords);
+                
+                let cleanAddress = data[0].display_name;
+                cleanAddress = cleanAddress.replace(/, Việt Nam$/, '');
+                tempSelectedAddress = cleanAddress;
+                document.getElementById('addressTextSpan').textContent = cleanAddress;
+            } else {
+                document.getElementById('addressTextSpan').textContent = 'Không tìm thấy địa điểm này.';
+            }
+        })
+        .catch(error => {
+            console.error('Search error:', error);
+            document.getElementById('addressTextSpan').textContent = 'Có lỗi xảy ra khi tìm kiếm.';
+        });
+}
+
+// Bind enter key on search input
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('mapSearchInput');
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchAddress();
+            }
+        });
+    }
+});
+
+function confirmMapLocation() {
+    if (tempSelectedAddress) {
+        document.getElementById('addressInput').value = tempSelectedAddress;
+        // Close modal
+        const modalEl = document.getElementById('mapModal');
+        const modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if (modalInstance) {
+            modalInstance.hide();
+        }
+    }
+}
 </script>
 
 <?php if ($isEmbed): ?>

@@ -9,20 +9,16 @@ $userId = $_SESSION['user_id'];
 if (isset($_POST['mark_read']) && isset($_POST['notification_id'])) {
     $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?');
     $stmt->execute([$_POST['notification_id'], $userId]);
-    if ($isEmbed) {
-        echo json_encode(['success' => true]);
-        exit;
-    }
+    header('Location: notifications.php' . ($isEmbed ? '?embed=1' : ''));
+    exit;
 }
 
 // Đánh dấu tất cả đã đọc
 if (isset($_POST['mark_all_read'])) {
     $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?');
     $stmt->execute([$userId]);
-    if ($isEmbed) {
-        echo json_encode(['success' => true]);
-        exit;
-    }
+    header('Location: notifications.php' . ($isEmbed ? '?embed=1' : ''));
+    exit;
 }
 
 // Lấy danh sách thông báo
@@ -275,6 +271,20 @@ endif; ?>
 </div>
 
 <?php if ($isEmbed): ?>
+<script>
+if (window.parent && window.parent !== window) {
+    const unreadCount = <?php echo $unreadCount; ?>;
+    const parentBadge = window.parent.document.querySelector('.sidebar-menu-item[data-section="notifications"] .badge');
+    if (parentBadge) {
+        if (unreadCount > 0) {
+            parentBadge.textContent = unreadCount;
+            parentBadge.style.display = 'flex';
+        } else {
+            parentBadge.remove();
+        }
+    }
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

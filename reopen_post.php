@@ -33,6 +33,18 @@ try {
         $u = $pdo->prepare('UPDATE posts SET status = ? WHERE id = ?');
         $u->execute(['open', $id]);
     }
+
+    // Xóa các tin nhắn ứng tuyển cũ liên quan đến bài viết này để các sinh viên có thể ứng tuyển lại
+    try {
+        $deleteMsg = $pdo->prepare("DELETE FROM messages WHERE post_id = ? AND message LIKE 'Sinh viên ứng tuyển:%'");
+        $deleteMsg->execute([$id]);
+
+        $deleteApps = $pdo->prepare("DELETE FROM applications WHERE post_id = ?");
+        $deleteApps->execute([$id]);
+    } catch (Exception $e) {
+        error_log('Clear application data failed: ' . $e->getMessage());
+    }
+
     $_SESSION['flash_success'] = 'Tin đã được mở lại.';
 } catch (Throwable $e) {
     error_log('reopen post error: '.$e->getMessage());

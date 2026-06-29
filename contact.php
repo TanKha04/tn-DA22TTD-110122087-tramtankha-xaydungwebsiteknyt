@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         die('Post ID không hợp lệ.');
     }
     $postId = (int)$_GET['post_id'];
-    $stmt = $pdo->prepare('SELECT p.id, p.title, p.user_id, u.name AS author_name FROM posts p JOIN users u ON p.user_id = u.id WHERE p.id = ?');
+    $stmt = $pdo->prepare('SELECT p.id, p.title, p.user_id, p.status, u.name AS author_name FROM posts p JOIN users u ON p.user_id = u.id WHERE p.id = ?');
     $stmt->execute([$postId]);
     $post = $stmt->fetch();
     if (!$post) {
@@ -28,6 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($post['user_id'] == $_SESSION['user_id']) {
         die('Bạn không thể tự liên hệ chính mình.');
     }
+    if (!empty($post['status']) && in_array($post['status'], ['taken', 'closed', 'inactive'])) {
+        die('Tin này đã đóng hoặc đã có người nhận, bạn không thể liên hệ.');
+    }
 }
 
 // Handle POST request to send message
@@ -36,14 +39,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $message = trim($_POST['message'] ?? '');
 
     // Re-fetch post details for context
-    $stmt = $pdo->prepare('SELECT p.id, p.title, p.user_id, u.name AS author_name FROM posts p JOIN users u ON p.user_id = u.id WHERE p.id = ?');
+    $stmt = $pdo->prepare('SELECT p.id, p.title, p.user_id, p.status, u.name AS author_name FROM posts p JOIN users u ON p.user_id = u.id WHERE p.id = ?');
     $stmt->execute([$postId]);
     $post = $stmt->fetch();
 
     if (!$post) {
         $error = 'Tin không tồn tại.';
-    } elseif (!empty($post['status']) && $post['status'] === 'taken') {
-        $error = 'Tin này đã được nhận, bạn không thể liên hệ người đăng.';
+    } elseif (!empty($post['status']) && in_array($post['status'], ['taken', 'closed', 'inactive'])) {
+        $error = 'Tin này đã đóng hoặc đã có người nhận, bạn không thể liên hệ người đăng.';
     } elseif (empty($message)) {
         $error = 'Vui lòng nhập nội dung tin nhắn.';
     } else {

@@ -2,6 +2,21 @@
 require_once 'config.php';
 require_admin();
 
+$isEmbed = isset($_GET['embed']) && $_GET['embed'] == '1';
+$fromReports = isset($_GET['from']) && $_GET['from'] === 'reports';
+
+// Additional counts for the sidebar menu
+try {
+    $numPendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {
+    $numPendingVerifications = 0;
+}
+try {
+    $numAccountRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {
+    $numAccountRequests = 0;
+}
+
 $success = '';
 $error = '';
 
@@ -120,11 +135,158 @@ try {
 require_once 'header.php';
 ?>
 
+<?php if (!$isEmbed): ?>
+<link rel="stylesheet" href="assets/css/dashboard-sidebar.css?v=<?php echo time(); ?>">
 <style>
-    /* Admin pages: hide global site navbar to match dashboard UX */
-    .premium-navbar, nav.navbar, .navbar { display: none !important; }
-    body { padding-top: 0 !important; background: #f4f6ff; }
+  /* Match student/patient dashboard layout */
+  .premium-navbar { display: none !important; }
+  body { padding-top: 0 !important; margin: 0 !important; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .dashboard-container,
+  .container-wide {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .dashboard-layout {
+    min-height: 100vh !important;
+    margin: 0 !important;
+  }
+  .dashboard-main {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  body > .dashboard-layout {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  .container.py-4 { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  footer, .footer, .bg-light.text-muted { display: none !important; }
 </style>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="dashboard-sidebar">
+    <div class="sidebar-header">
+      <a href="index.php" class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+          <img src="ảnh/logo web.jpg" alt="Logo Kết nối Y tế" class="sidebar-logo-img">
+        </div>
+        <span>Kết nối Y tế</span>
+      </a>
+    </div>
+
+    <nav class="sidebar-menu">
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng quan</div>
+        <a href="admin_dashboard.php" class="sidebar-menu-item" data-section="welcome">
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>Bảng điều khiển</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng hợp</div>
+        <a href="admin_dashboard.php?panel=approvals" class="sidebar-menu-item" data-panel="approvals">
+          <i class="bi bi-clock-history"></i>
+          <span>Lịch sử xét duyệt</span>
+        </a>
+        <a href="admin_dashboard.php?panel=verify-requests" class="sidebar-menu-item" data-panel="verify-requests">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Yêu cầu xác thực</span>
+          <?php if ($numPendingVerifications > 0): ?>
+            <span class="badge bg-success"><?php echo $numPendingVerifications; ?></span>
+          <?php endif; ?>
+        </a>
+        <a href="admin_dashboard.php?panel=new-users" class="sidebar-menu-item" data-panel="new-users">
+          <i class="bi bi-person-lines-fill"></i>
+          <span>Người dùng mới</span>
+        </a>
+        <a href="admin_dashboard.php?panel=comments" class="sidebar-menu-item" data-panel="comments">
+          <i class="bi bi-chat-square-quote-fill"></i>
+          <span>Kiểm duyệt bình luận</span>
+        </a>
+        <a href="admin_dashboard.php?panel=ratings" class="sidebar-menu-item" data-panel="ratings">
+          <i class="bi bi-stars"></i>
+          <span>Đánh giá</span>
+        </a>
+        <a href="admin_dashboard.php?panel=user-requests" class="sidebar-menu-item" data-panel="user-requests">
+          <i class="bi bi-envelope-paper-fill"></i>
+          <span>Yêu cầu người dùng</span>
+          <?php if ($numAccountRequests > 0): ?>
+            <span class="badge bg-danger"><?php echo $numAccountRequests; ?></span>
+          <?php endif; ?>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Trang quản trị</div>
+        <a href="admin_users.php" class="sidebar-menu-item" data-section="users">
+          <i class="bi bi-people-gear"></i>
+          <span>Người dùng</span>
+        </a>
+        <a href="admin_verifications.php" class="sidebar-menu-item active" data-section="verifications">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Xác minh</span>
+        </a>
+        <a href="admin_posts.php" class="sidebar-menu-item" data-section="posts">
+          <i class="bi bi-journal-text"></i>
+          <span>Bài viết</span>
+        </a>
+        <a href="admin_favorites.php" class="sidebar-menu-item" data-section="favorites">
+          <i class="bi bi-heart-fill"></i>
+          <span>Yêu thích</span>
+        </a>
+        <a href="admin_reports.php" class="sidebar-menu-item" data-section="reports">
+          <i class="bi bi-bar-chart-fill"></i>
+          <span>Thống kê</span>
+        </a>
+        <a href="admin_send_notification.php" class="sidebar-menu-item" data-section="notifications">
+          <i class="bi bi-megaphone-fill"></i>
+          <span>Thông báo</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tài khoản</div>
+        <a href="ai_assistant.php" class="sidebar-menu-item" style="background:linear-gradient(135deg,rgba(14,165,233,0.1),rgba(139,92,246,0.1));border:1px solid rgba(14,165,233,0.2);border-radius:10px;margin-bottom:4px;">
+            <i class="bi bi-stars" style="color:#0ea5e9;"></i>
+            <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;">Trợ lý AI</span>
+            <span class="badge" style="background:linear-gradient(135deg,#0ea5e9,#7c3aed);font-size:.6rem;padding:2px 6px;border-radius:10px;color:#fff;">MỚI</span>
+        </a>
+        <a href="edit_profile.php" class="sidebar-menu-item" data-section="profile">
+          <i class="bi bi-person-badge-fill"></i>
+          <span>Hồ sơ</span>
+        </a>
+        <a href="logout.php" class="sidebar-menu-item" style="color: #f87171;">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Đăng xuất</span>
+        </a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Overlay for mobile -->
+  <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Main content -->
+  <main class="dashboard-main">
+    <div class="dashboard-topbar">
+      <div class="d-flex align-items-center">
+        <button class="mobile-menu-btn me-2" onclick="toggleSidebar()">
+          <i class="bi bi-list"></i>
+        </button>
+        <h1 class="topbar-title" id="page-title">Xác minh</h1>
+      </div>
+      <div class="topbar-breadcrumb">
+        <a href="index.php"><i class="bi bi-house"></i> Trang chủ</a>
+        <span>/</span>
+        <span id="breadcrumb-current">Quản trị viên</span>
+      </div>
+    </div>
+    <div class="dashboard-content" style="padding: 1.5rem;">
+<?php endif; ?>
 
 <div class="verification-page-wrapper">
     <!-- Header Section -->
@@ -139,7 +301,7 @@ require_once 'header.php';
             </div>
         </div>
         <div class="header-actions">
-            <a href="admin_users.php" class="btn-header-action btn-back-header">
+            <a href="<?php echo $fromReports ? 'admin_reports.php' : 'admin_users.php'; ?><?php echo $isEmbed ? '?embed=1' : ''; ?>" class="btn-header-action btn-back-header">
                 <i class="bi bi-arrow-left"></i>
                 <span>Quay lại</span>
             </a>
@@ -149,6 +311,12 @@ require_once 'header.php';
     <!-- Search Box -->
     <div class="verification-search-box mb-4">
         <form method="get" class="search-form">
+            <?php if ($isEmbed): ?>
+            <input type="hidden" name="embed" value="1">
+            <?php endif; ?>
+            <?php if ($fromReports): ?>
+            <input type="hidden" name="from" value="reports">
+            <?php endif; ?>
             <input type="hidden" name="status" value="<?php echo htmlspecialchars($filterStatus); ?>">
             <div class="search-input-wrapper">
                 <i class="bi bi-search"></i>
@@ -156,7 +324,7 @@ require_once 'header.php';
                        placeholder="Tìm kiếm theo tên, email, MSSV, lớp..." 
                        value="<?php echo htmlspecialchars($searchKeyword); ?>">
                 <?php if ($searchKeyword): ?>
-                <a href="admin_verifications.php?status=<?php echo htmlspecialchars($filterStatus); ?>" class="search-clear">
+                <a href="admin_verifications.php?status=<?php echo htmlspecialchars($filterStatus) . ($isEmbed ? '&embed=1' : '') . ($fromReports ? '&from=reports' : ''); ?>" class="search-clear">
                     <i class="bi bi-x-lg"></i>
                 </a>
                 <?php endif; ?>
@@ -175,22 +343,22 @@ require_once 'header.php';
 
     <!-- Filter Tabs -->
     <div class="verification-filter-tabs mb-4">
-        <a href="admin_verifications.php?status=pending<?php echo $searchKeyword ? '&search='.urlencode($searchKeyword) : ''; ?>" class="filter-tab <?php echo $filterStatus === 'pending' ? 'active' : ''; ?>">
+        <a href="admin_verifications.php?status=pending<?php echo ($searchKeyword ? '&search='.urlencode($searchKeyword) : '') . ($isEmbed ? '&embed=1' : '') . ($fromReports ? '&from=reports' : ''); ?>" class="filter-tab <?php echo $filterStatus === 'pending' ? 'active' : ''; ?>">
             <i class="bi bi-hourglass-split"></i>
             <span>Đang chờ</span>
             <span class="badge-count"><?php echo $countPending; ?></span>
         </a>
-        <a href="admin_verifications.php?status=approved<?php echo $searchKeyword ? '&search='.urlencode($searchKeyword) : ''; ?>" class="filter-tab <?php echo $filterStatus === 'approved' ? 'active' : ''; ?>">
+        <a href="admin_verifications.php?status=approved<?php echo ($searchKeyword ? '&search='.urlencode($searchKeyword) : '') . ($isEmbed ? '&embed=1' : '') . ($fromReports ? '&from=reports' : ''); ?>" class="filter-tab <?php echo $filterStatus === 'approved' ? 'active' : ''; ?>">
             <i class="bi bi-check-circle"></i>
             <span>Đã duyệt</span>
             <span class="badge-count"><?php echo $countApproved; ?></span>
         </a>
-        <a href="admin_verifications.php?status=rejected<?php echo $searchKeyword ? '&search='.urlencode($searchKeyword) : ''; ?>" class="filter-tab <?php echo $filterStatus === 'rejected' ? 'active' : ''; ?>">
+        <a href="admin_verifications.php?status=rejected<?php echo ($searchKeyword ? '&search='.urlencode($searchKeyword) : '') . ($isEmbed ? '&embed=1' : '') . ($fromReports ? '&from=reports' : ''); ?>" class="filter-tab <?php echo $filterStatus === 'rejected' ? 'active' : ''; ?>">
             <i class="bi bi-x-circle"></i>
             <span>Đã từ chối</span>
             <span class="badge-count"><?php echo $countRejected; ?></span>
         </a>
-        <a href="admin_verifications.php?status=all<?php echo $searchKeyword ? '&search='.urlencode($searchKeyword) : ''; ?>" class="filter-tab <?php echo $filterStatus === 'all' ? 'active' : ''; ?>">
+        <a href="admin_verifications.php?status=all<?php echo ($searchKeyword ? '&search='.urlencode($searchKeyword) : '') . ($isEmbed ? '&embed=1' : '') . ($fromReports ? '&from=reports' : ''); ?>" class="filter-tab <?php echo $filterStatus === 'all' ? 'active' : ''; ?>">
             <i class="bi bi-list-ul"></i>
             <span>Tất cả</span>
         </a>
@@ -479,7 +647,7 @@ require_once 'header.php';
                             <?php
                             $cardPath = $r['document_card'] ?? '';
                             if ($cardPath && upload_exists($cardPath)) { ?>
-                                <a class="doc-btn" target="_blank" href="<?php echo htmlspecialchars(public_url_for($cardPath)); ?>">
+                                <a class="doc-btn" href="#" onclick="showImagePreview('<?php echo htmlspecialchars(public_url_for($cardPath)); ?>'); return false;">
                                     <i class="bi bi-file-earmark-image"></i> Thẻ sinh viên
                                 </a>
                             <?php } elseif ($cardPath) { ?>
@@ -488,7 +656,7 @@ require_once 'header.php';
 
                             $internPath = $r['document_internship'] ?? '';
                             if ($internPath && upload_exists($internPath)) { ?>
-                                <a class="doc-btn" target="_blank" href="<?php echo htmlspecialchars(public_url_for($internPath)); ?>">
+                                <a class="doc-btn" href="#" onclick="showImagePreview('<?php echo htmlspecialchars(public_url_for($internPath)); ?>'); return false;">
                                     <i class="bi bi-file-earmark-pdf"></i> Giấy thực tập
                                 </a>
                             <?php } elseif ($internPath) { ?>
@@ -977,6 +1145,153 @@ document.getElementById('rejectModal').addEventListener('click', function(e) {
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeRejectModal();
+    }
+});
+</script>
+
+<?php if (!$isEmbed): ?>
+    </div>
+  </main>
+</div>
+
+<script>
+  function toggleSidebar() {
+    var sidebar = document.querySelector('.dashboard-sidebar');
+    var overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) sidebar.classList.toggle('show');
+    if (overlay) overlay.classList.toggle('show');
+  }
+
+  function closeSidebar() {
+    var sidebar = document.querySelector('.dashboard-sidebar');
+    var overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) sidebar.classList.remove('show');
+    if (overlay) overlay.classList.remove('show');
+  }
+</script>
+<?php endif; ?>
+
+<!-- Lightbox Modal -->
+<div id="imageLightbox" class="lightbox-overlay" onclick="closeLightbox(event)">
+    <div class="lightbox-content-wrapper">
+        <button class="lightbox-close-btn" onclick="closeLightbox(event)" title="Đóng">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <div id="lightboxBody" class="lightbox-body">
+            <!-- Dynamic content injected here -->
+        </div>
+    </div>
+</div>
+
+<style>
+/* Lightbox Styles */
+.lightbox-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    animation: lightboxFadeIn 0.3s ease;
+}
+.lightbox-overlay.show {
+    display: flex;
+}
+@keyframes lightboxFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.lightbox-content-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.lightbox-body {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.lightbox-close-btn {
+    position: absolute;
+    top: -45px;
+    right: 0;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    z-index: 10001;
+}
+.lightbox-close-btn:hover {
+    background: rgba(239, 68, 68, 0.9);
+    border-color: transparent;
+    transform: rotate(90deg);
+}
+@media (max-width: 576px) {
+    .lightbox-overlay {
+        padding: 1rem;
+    }
+    .lightbox-close-btn {
+        top: -40px;
+        right: 10px;
+    }
+}
+</style>
+
+<script>
+function showImagePreview(url) {
+    const lightbox = document.getElementById('imageLightbox');
+    const body = document.getElementById('lightboxBody');
+    
+    // Clear previous content
+    body.innerHTML = '';
+    
+    const isPdf = url.toLowerCase().split('?')[0].endsWith('.pdf');
+    
+    if (isPdf) {
+        body.innerHTML = `<iframe src="${url}" style="width:100%; height:80vh; border:none; border-radius:12px; background:#fff;"></iframe>`;
+    } else {
+        body.innerHTML = `<img src="${url}" style="max-width:100%; max-height:80vh; object-fit:contain; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.5);" alt="Tài liệu xác minh">`;
+    }
+    
+    lightbox.classList.add('show');
+}
+
+function closeLightbox(event) {
+    // Only close if click on overlay, close button, or close icon
+    if (event.target.id === 'imageLightbox' || event.target.closest('.lightbox-close-btn') || event.target.classList.contains('lightbox-overlay')) {
+        const lightbox = document.getElementById('imageLightbox');
+        lightbox.classList.remove('show');
+        document.getElementById('lightboxBody').innerHTML = '';
+    }
+}
+
+// Close on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const lightbox = document.getElementById('imageLightbox');
+        if (lightbox && lightbox.classList.contains('show')) {
+            lightbox.classList.remove('show');
+            document.getElementById('lightboxBody').innerHTML = '';
+        }
     }
 });
 </script>

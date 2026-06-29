@@ -27,9 +27,12 @@ function getDisplayName($name) {
 }
 $displayName = getDisplayName($_SESSION['name'] ?? '');
 
-$stmtStudent = $pdo->prepare('SELECT verified FROM users WHERE id = ?');
+$stmtStudent = $pdo->prepare('SELECT verified, show_phone, show_email FROM users WHERE id = ?');
 $stmtStudent->execute([$userId]);
-$verifiedFlag = (int)$stmtStudent->fetchColumn();
+$studentInfo = $stmtStudent->fetch();
+$verifiedFlag = (int)($studentInfo['verified'] ?? 0);
+$showPhoneFlag = (int)($studentInfo['show_phone'] ?? 1);
+$showEmailFlag = (int)($studentInfo['show_email'] ?? 1);
 $_SESSION['verified'] = $verifiedFlag ? 1 : 0;
 
 // check posting permission
@@ -799,6 +802,7 @@ main.dashboard-main > div.dashboard-topbar {
 </style>
 
 <script>
+var currentActiveSectionId = 'welcome';
 // Định nghĩa hàm showSection sớm để onclick hoạt động
 function toggleSidebar() {
     document.querySelector('.dashboard-sidebar').classList.toggle('show');
@@ -835,14 +839,18 @@ function filterFavorites() {
 }
 
 function openDirectChat(userId) {
+    var previousSection = currentActiveSectionId;
     showSection('chat', 'Tin nhắn');
     var iframe = document.getElementById('iframe-chat');
     if (iframe) {
-        iframe.src = 'chat.php?user_id=' + userId + '&embed=1';
+        iframe.src = 'chat.php?user_id=' + userId + '&embed=1&back=' + previousSection;
     }
 }
 
-function showSection(sectionId, title) {
+function showSection(sectionId, title, fromSection) {
+    if (sectionId !== 'chat' && sectionId !== 'view-profile') {
+        currentActiveSectionId = sectionId;
+    }
     console.log('showSection called:', sectionId, title);
     
     // Ẩn tất cả sections
@@ -872,7 +880,12 @@ function showSection(sectionId, title) {
                 var isVerified = <?php echo $verifiedFlag ? 'true' : 'false'; ?>;
                 var canPost = <?php echo $canPost ? 'true' : 'false'; ?>;
                 
+                // Check if URL has mode=edit
+                var urlParams = new URLSearchParams(window.location.search);
+                var isEditMode = urlParams.get('mode') === 'edit';
+                
                 var iframeSrc = {
+                    'search': 'index.php?type=recruitment&embed=1',
                     'create-post': 'create_application.php?embed=1',
                     'request-verification': 'request_verification.php?embed=1',
                     'verify': (isVerified && canPost) ? 'create_application.php?embed=1' : 'request_verification.php?embed=1',
@@ -883,7 +896,7 @@ function showSection(sectionId, title) {
                     'notifications': 'view_messages.php?from_admin=1&embed=1',
                     'chat': 'conversations.php?embed=1',
                     'friends': 'friends.php?embed=1',
-                    'profile': 'edit_profile.php?embed=1',
+                    'profile': isEditMode ? 'edit_profile.php?embed=1' : 'view_profile.php?id=<?php echo $_SESSION['user_id'] ?? 0; ?>&embed=1',
                     'ratings': 'profile.php?embed=1',
                     'stats': 'profile.php?tab=stats&embed=1',
                     'support': 'account_request.php?embed=1',
@@ -893,8 +906,13 @@ function showSection(sectionId, title) {
                 };
                 // Luôn load src nếu có trong mapping
                 if (iframeSrc[sectionId]) {
-                    console.log('Loading iframe:', iframeSrc[sectionId]);
-                    iframe.src = iframeSrc[sectionId];
+                    var targetSrc = iframeSrc[sectionId];
+                    if (fromSection) {
+                        var separator = targetSrc.indexOf('?') !== -1 ? '&' : '?';
+                        targetSrc += separator + 'back=' + encodeURIComponent(fromSection);
+                    }
+                    console.log('Loading iframe:', targetSrc);
+                    iframe.src = targetSrc;
                 }
             }
         } else {
@@ -933,6 +951,10 @@ function openUserProfileInDashboard(profileUrl) {
         iframe.src = url;
     }
     showSection('view-profile', 'Xem Hồ sơ');
+}
+
+function closeProfileViewInDashboard() {
+    showSection(currentActiveSectionId, '');
 }
 
 // Hàm xóa bài đăng
@@ -1210,6 +1232,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Lỗi: Không tìm thấy thông tin bài đăng. postId=' + postId + ', postTitle=' + postTitle);
             }
         }
+        
+        // Intercept profile view clicks inside student dashboard
+        const targetLink = e.target.closest('a');
+        if (targetLink && targetLink.getAttribute('href')) {
+            const href = targetLink.getAttribute('href');
+            if (href.startsWith('view_profile.php') && targetLink.getAttribute('target') !== '_blank') {
+                e.preventDefault();
+                openUserProfileInDashboard(href);
+            }
+        }
     });
 
     // Auto-open chat or section from query parameters
@@ -1262,16 +1294,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 <a href="#" class="sidebar-menu-item" data-section="my-posts" onclick="return showSection('my-posts', 'Tin của tôi')">
                     <i class="bi bi-file-earmark-medical-fill"></i>
                     <span>Tin của tôi</span>
-                    <?php if ($postsCount > 0): ?>
-                    <span class="badge bg-success"><?php echo $postsCount; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="history" onclick="return showSection('history', 'Lịch sử nhận việc')">
                     <i class="bi bi-check2-circle"></i>
                     <span>Lịch sử nhận việc</span>
-                    <?php if ($recentAcceptCount > 0): ?>
-                    <span class="badge bg-success"><?php echo $recentAcceptCount; ?></span>
-                    <?php endif; ?>
                 </a>
             </div>
             
@@ -1281,9 +1307,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 <a href="#" class="sidebar-menu-item" data-section="favorites" onclick="return showSection('favorites', 'Danh sách yêu thích')">
                     <i class="bi bi-heart-fill"></i>
                     <span>Yêu thích</span>
-                    <?php if (count($favoritePosts) > 0): ?>
-                    <span class="badge bg-danger"><?php echo count($favoritePosts); ?></span>
-                    <?php endif; ?>
                 </a>
             </div>
             
@@ -1294,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <i class="bi bi-envelope-fill"></i>
                     <span>Tin nhắn</span>
                     <?php if ($messageCount > 0): ?>
-                    <span class="badge"><?php echo $messageCount; ?></span>
+                    <span class="badge bg-danger"><?php echo $messageCount; ?></span>
                     <?php endif; ?>
                 </a>
             </div>
@@ -1323,16 +1346,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 <a href="#" class="sidebar-menu-item" data-section="contacts" onclick="return showSection('contacts', 'Lượt liên hệ')">
                     <i class="bi bi-graph-up-arrow"></i>
                     <span>Lượt liên hệ</span>
-                    <?php if ($contactCount > 0): ?>
-                    <span class="badge bg-primary"><?php echo $contactCount; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="ratings" onclick="return showSection('ratings', 'Đánh giá')">
                     <i class="bi bi-star-fill"></i>
                     <span>Đánh giá của tôi</span>
-                    <?php if ($ratingTotal > 0): ?>
-                    <span class="badge bg-warning text-dark"><?php echo $ratingTotal; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="leaderboard" onclick="return showSection('leaderboard', 'Bảng xếp hạng')">
                     <i class="bi bi-trophy"></i>
@@ -1441,7 +1458,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     <div class="welcome-hero-right">
                         <div class="hero-illustration-wrapper">
-                            <img src="Ảnh Giao diện/Sinh Viên Y Khám Bệnh Tại Nhà.jpg" alt="Sinh viên Y khoa" class="hero-illustration-img" onerror="this.style.display='none'">
+                            <img src="images/sinh_vien_y_kham_benh_tai_nha.jpg" alt="Sinh viên Y khoa" class="hero-illustration-img" onerror="this.style.display='none'">
                             <div class="hero-floating-card card-stats">
                                 <div class="floating-card-icon"><i class="bi bi-graph-up-arrow"></i></div>
                                 <div class="floating-card-content">
@@ -4019,7 +4036,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                         <?php endif; ?>
                         <div class="rating-card-footer">
-                            <a href="view_profile.php?id=<?php echo $rv['user_id'] ?? ''; ?>" class="btn-view-profile">
+                            <a href="#" onclick="openUserProfileInDashboard('view_profile.php?id=<?php echo $rv['user_id'] ?? ''; ?>'); return false;" class="btn-view-profile">
                                 <i class="bi bi-person"></i> Xem hồ sơ
                             </a>
                             <a href="#" onclick="openDirectChat(<?php echo (int)($rv['user_id'] ?? 0); ?>); return false;" class="btn-send-message">
@@ -4550,39 +4567,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>
                 
                 <div class="settings-grid">
-                    <!-- Cài đặt thông báo -->
-                    <div class="settings-card">
-                        <div class="settings-card-header">
-                            <div class="settings-card-icon bg-primary-soft">
-                                <i class="bi bi-bell-fill"></i>
-                            </div>
-                            <div>
-                                <h5>Thông báo</h5>
-                            </div>
-                        </div>
-                        <p class="settings-card-desc">Tùy chỉnh cách bạn nhận thông báo từ hệ thống</p>
-                        <div class="settings-form">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyEmail" checked>
-                                <label class="form-check-label" for="notifyEmail">
-                                    <i class="bi bi-envelope me-2"></i>Nhận thông báo qua email
-                                </label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyMessage" checked>
-                                <label class="form-check-label" for="notifyMessage">
-                                    <i class="bi bi-chat-dots me-2"></i>Thông báo tin nhắn mới
-                                </label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyJob" checked>
-                                <label class="form-check-label" for="notifyJob">
-                                    <i class="bi bi-briefcase me-2"></i>Thông báo việc làm phù hợp
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    
                     <!-- Quyền riêng tư -->
                     <div class="settings-card">
                         <div class="settings-card-header">
@@ -4593,24 +4577,16 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <h5>Quyền riêng tư</h5>
                             </div>
                         </div>
-                        <p class="settings-card-desc">Kiểm soát ai có thể xem thông tin cá nhân của bạn</p>
+                        <p class="settings-card-desc">Kiểm soát hiển thị thông tin cá nhân của bạn</p>
                         <div class="settings-form">
-                            <div class="mb-3">
-                                <label class="form-label"><i class="bi bi-eye me-2"></i>Ai có thể xem hồ sơ</label>
-                                <select class="form-select" id="profileVisibility">
-                                    <option value="public">🌐 Tất cả mọi người</option>
-                                    <option value="registered">👥 Chỉ người đã đăng ký</option>
-                                    <option value="verified">✅ Chỉ tài khoản đã xác minh</option>
-                                </select>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showPhone" checked>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="showPhone" <?php echo $showPhoneFlag ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="showPhone">
                                     <i class="bi bi-telephone me-2"></i>Hiển thị số điện thoại
                                 </label>
                             </div>
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showEmail">
+                                <input class="form-check-input" type="checkbox" id="showEmail" <?php echo $showEmailFlag ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="showEmail">
                                     <i class="bi bi-at me-2"></i>Hiển thị địa chỉ email
                                 </label>
@@ -4630,15 +4606,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                         <p class="settings-card-desc">Bảo vệ tài khoản của bạn với các tùy chọn bảo mật</p>
                         <div class="settings-form">
-                            <a href="forgot_password.php" class="btn btn-outline-primary w-100 mb-3">
+                            <a href="forgot_password.php" class="btn btn-outline-primary w-100">
                                 <i class="bi bi-key me-2"></i>Đổi mật khẩu
                             </a>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="twoFactor">
-                                <label class="form-check-label" for="twoFactor">
-                                    <i class="bi bi-phone me-2"></i>Bật xác thực 2 bước (2FA)
-                                </label>
-                            </div>
                         </div>
                     </div>
                     
@@ -5400,7 +5370,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         .settings-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 1.25rem;
         }
         @media (max-width: 1200px) {

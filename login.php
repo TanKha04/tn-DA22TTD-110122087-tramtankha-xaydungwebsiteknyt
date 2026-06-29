@@ -1,7 +1,7 @@
 <?php
 // Buffer output so header() redirects work even if templates echo early
 if (!headers_sent()) { ob_start(); }
-require_once 'config.simple.php';
+require_once 'config.php';
 require_once 'header.php';
 
 $error = '';
@@ -118,16 +118,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         background: linear-gradient(to right, rgba(30, 80, 140, 0.8) 0%, rgba(60, 150, 200, 0.6) 40%, rgba(100, 180, 220, 0.4) 100%);
     }
     .login-bg-slide:nth-child(1) {
-        background-image: url('Ảnh Giao diện/Sinh Viên Y Khám Bệnh Tại Nhà.jpg');
+        background-image: url('images/sinh_vien_y_kham_benh_tai_nha.jpg');
     }
     .login-bg-slide:nth-child(2) {
-        background-image: url('Ảnh Giao diện/Ảnh Sinh Viên Y.jpg');
+        background-image: url('images/anh_sinh_vien_y.jpg');
     }
     .login-bg-slide:nth-child(3) {
-        background-image: url('Ảnh Giao diện/Sinh Viên Y Khám Bệnh.webp');
+        background-image: url('images/sinh_vien_y_kham_benh.webp');
     }
     .login-bg-slide:nth-child(4) {
-        background-image: url('Ảnh Giao diện/Ảnh Sinh Viên Y khám bệnh.png');
+        background-image: url('images/anh_sinh_vien_y_kham_benh.png');
     }
     .login-card {
         background: transparent;
@@ -266,7 +266,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="login-extra-links">
                 <a href="forgot_password.php"><i class="bi bi-key"></i> Quên mật khẩu?</a>
-                <a href="facebook_login.php"><i class="bi bi-facebook"></i> Facebook</a>
             </div>
         </div>
     </div>

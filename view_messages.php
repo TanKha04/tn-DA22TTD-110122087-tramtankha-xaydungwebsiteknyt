@@ -389,11 +389,12 @@ if (window.self !== window.top) {
                     <a href="<?php echo ($_SESSION['role'] ?? '') === 'patient' ? 'dashboard_patient.php' : 'dashboard_student.php'; ?>" class="sidebar-link" target="_top">
                         <i class="fas fa-arrow-left"></i> Quay lại trang chủ
                     </a>
-                    <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-link" <?php echo $isEmbed ? 'target="_self"' : ''; ?>>
+                    <?php 
+                    $chatBackParam = $onlyAdmin ? 'notifications' : 'messages';
+                    $chatUrl = 'conversations.php' . ($isEmbed ? '?embed=1' : '?') . ($isEmbed ? '&' : '') . 'back=' . $chatBackParam;
+                    ?>
+                    <a href="<?php echo $chatUrl; ?>" class="sidebar-link" <?php echo $isEmbed ? 'target="_self"' : ''; ?>>
                         <i class="fas fa-comments"></i> Hội thoại
-                    </a>
-                    <a href="logout.php" class="sidebar-link">
-                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
                     </a>
                 </div>
             </div>
@@ -470,6 +471,18 @@ if (window.self !== window.top) {
 </div>
 
 <?php if ($isEmbed): ?>
+<script>
+if (window.parent && window.parent !== window) {
+    const parentBadge = window.parent.document.querySelector('.sidebar-menu-item[data-section="messages"] .badge');
+    if (parentBadge) {
+        parentBadge.remove();
+    }
+    const notifBadge = window.parent.document.querySelector('.sidebar-menu-item[data-section="notifications"] .badge');
+    if (notifBadge) {
+        notifBadge.remove();
+    }
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

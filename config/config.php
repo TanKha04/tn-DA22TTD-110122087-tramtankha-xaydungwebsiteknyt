@@ -16,9 +16,7 @@ if (file_exists(dirname(__DIR__) . '/.env')) {
             $name = trim($parts[0]);
             $value = trim($parts[1]);
             $value = trim($value, '"\'');
-            if (getenv($name) === false) {
-                putenv("$name=$value");
-            }
+            putenv("$name=$value");
             $_ENV[$name] = $value;
             $_SERVER[$name] = $value;
         }
@@ -27,13 +25,13 @@ if (file_exists(dirname(__DIR__) . '/.env')) {
 
 // Define API constants from environment
 if (!defined('GEMINI_API_KEY')) {
-    define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'AIzaSyBxF_20QmJsyBRr-65K1wgQ21l6L8tLodA');
+    define('GEMINI_API_KEY', ($_ENV['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY')) ?: 'AIzaSyBxF_20QmJsyBRr-65K1wgQ21l6L8tLodA');
 }
 if (!defined('GEMINI_MODEL')) {
-    define('GEMINI_MODEL', getenv('GEMINI_MODEL') ?: 'gemini-flash-latest');
+    define('GEMINI_MODEL', ($_ENV['GEMINI_MODEL'] ?? getenv('GEMINI_MODEL')) ?: 'gemini-2.5-flash-lite');
 }
 if (!defined('HUGGINGFACE_API_KEY')) {
-    define('HUGGINGFACE_API_KEY', getenv('HUGGINGFACE_API_KEY') ?: '');
+    define('HUGGINGFACE_API_KEY', ($_ENV['HUGGINGFACE_API_KEY'] ?? getenv('HUGGINGFACE_API_KEY')) ?: '');
 }
 
 // Detect Docker environment - kiểm tra chính xác hơn
@@ -85,8 +83,6 @@ if ($isDocker) {
     define('SMTP_USERNAME', 'tramtankhatv@gmail.com');
     define('SMTP_PASSWORD', 'bghf tohu ppff vkea');
 }
-define('FACEBOOK_APP_ID', getenv('FACEBOOK_APP_ID') ?: '1274834994363695');
-define('FACEBOOK_APP_SECRET', getenv('FACEBOOK_APP_SECRET') ?: 'c8ca96fd22492f2fd6147580f5995568');
 
 try {
     $pdo = new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4', DB_USER, DB_PASS, [
@@ -258,6 +254,10 @@ function format_chat_message($msgText) {
         
         if (strpos($url, 'assignment_history.php') !== false) {
             return '<a href="' . $escUrl . '" onclick="if(window.parent && window.parent !== window && typeof window.parent.showSection === \'function\') { window.parent.showSection(\'history\', \'Lịch sử nhận việc\'); return false; } else { window.location.href=\'' . $escUrl . '\'; return false; }" class="chat-message-link">' . $text . '</a>';
+        }
+        
+        if (strpos($url, 'view_profile.php') !== false) {
+            return '<a href="' . $escUrl . '" onclick="if(window.parent && window.parent !== window && typeof window.parent.openUserProfileInDashboard === \'function\') { window.parent.openUserProfileInDashboard(this.href); return false; } else { window.location.href=this.href; return false; }" class="chat-message-link">' . $text . '</a>';
         }
         
         return '<a href="' . $escUrl . '" target="_top" class="chat-message-link">' . $text . '</a>';

@@ -58,7 +58,6 @@ CREATE TABLE `users` (
   `username` VARCHAR(50) NOT NULL,
   `email` VARCHAR(100) NOT NULL,
   `email_verified` TINYINT(1) DEFAULT 0,
-  `facebook_id` VARCHAR(64) DEFAULT NULL,
   `password` VARCHAR(255) NOT NULL,
   `role` ENUM('patient','student','admin') DEFAULT 'student',
   `bio` TEXT DEFAULT NULL,
@@ -79,8 +78,7 @@ CREATE TABLE `users` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
-  UNIQUE KEY `email` (`email`),
-  UNIQUE KEY `idx_users_facebook_id` (`facebook_id`)
+  UNIQUE KEY `email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================

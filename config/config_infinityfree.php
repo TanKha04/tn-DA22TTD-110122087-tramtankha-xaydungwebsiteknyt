@@ -26,8 +26,6 @@ define('SMTP_PORT', 587);
 define('SMTP_ENCRYPTION', 'tls');
 define('SMTP_USERNAME', 'tramtankhatv@gmail.com');
 define('SMTP_PASSWORD', 'bghf tohu ppff vkea');
-define('FACEBOOK_APP_ID', getenv('FACEBOOK_APP_ID') ?: '1274834994363695');
-define('FACEBOOK_APP_SECRET', getenv('FACEBOOK_APP_SECRET') ?: 'c8ca96fd22492f2fd6147580f5995568');
 
 // Hugging Face AI Configuration
 define('HUGGINGFACE_API_KEY', getenv('HUGGINGFACE_API_KEY') ?: '');

@@ -121,7 +121,7 @@ if (!$isEmbed) {
     echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Hồ sơ cá nhân</title>';
     echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">';
     echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">';
-    echo '<style>body{background:#f1f5f9;margin:0;padding:0;} .premium-navbar,.navbar{display:none!important;} .back-link{display:none!important;}</style>';
+    echo '<style>body{background:#f1f5f9;margin:0;padding:0;} .premium-navbar,.navbar{display:none!important;}</style>';
     echo '</head><body>';
 }
 ?>
@@ -136,6 +136,7 @@ body { padding-top: 0 !important; }
 .edit-profile-page { margin: 0 !important; min-height: auto !important; background: transparent !important; padding: 0 !important; }
 .edit-profile-container { max-width: 100% !important; margin: 0 !important; }
 .edit-profile-card { border-radius: 0 !important; box-shadow: none !important; }
+.back-link { color: #1e3a8a !important; background: #cbd5e1 !important; margin-bottom: 1rem !important; }
 <?php endif; ?>
 
 .edit-profile-page {
@@ -558,7 +559,7 @@ body { padding-top: 0 !important; }
 <div class="edit-profile-page">
     <div class="edit-profile-container">
         <?php if (!$isEmbed): ?>
-        <a href="<?php echo $_SESSION['role'] === 'patient' ? 'dashboard_patient.php' : 'dashboard_student.php'; ?>" class="back-link">
+        <a href="view_profile.php?id=<?php echo $_SESSION['user_id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="back-link">
             <i class="bi bi-arrow-left"></i> Quay lại
         </a>
         <?php endif; ?>
@@ -598,7 +599,7 @@ body { padding-top: 0 !important; }
                     </div>
                 <?php endif; ?>
 
-                <form method="post" action="edit_profile.php" enctype="multipart/form-data" id="profileForm">
+                <form method="post" action="<?php echo $isEmbed ? 'edit_profile.php?embed=1' : 'edit_profile.php'; ?>" enctype="multipart/form-data" id="profileForm">
                     <!-- Basic Info Section -->
                     <div class="form-section">
                         <div class="section-header">

@@ -5,6 +5,18 @@ require_login();
 $current_user_id = $_SESSION['user_id'];
 
 $isEmbed = isset($_GET['embed']) && $_GET['embed'] == '1';
+
+$backParam = $_GET['back'] ?? '';
+$referer = $_SERVER['HTTP_REFERER'] ?? '';
+$backUrl = '';
+if ($backParam === 'messages') {
+    $backUrl = 'view_messages.php' . ($isEmbed ? '?embed=1' : '');
+} elseif ($backParam === 'notifications') {
+    $backUrl = 'view_messages.php?from_admin=1' . ($isEmbed ? '&embed=1' : '');
+} elseif (stripos($referer, 'view_messages.php') !== false) {
+    $backUrl = $referer;
+}
+
 if (!$isEmbed) {
     $role = $_SESSION['role'] ?? '';
     if ($role === 'patient') {
@@ -647,15 +659,32 @@ if (!$isEmbed) {
                     <p>Kết nối và trao đổi trực tiếp với người dùng khác</p>
                 </div>
                 <div class="sidebar-nav-premium">
-                    <a href="friends.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-nav-link">
-                        <i class="bi bi-people-fill"></i> Bạn bè
-                        <?php if ($pendingCount > 0): ?>
-                            <span class="badge bg-danger ms-auto"><?php echo $pendingCount; ?></span>
+                    <?php 
+                    $fromReports = isset($_GET['from']) && $_GET['from'] === 'reports';
+                    if ($fromReports): ?>
+                        <a href="admin_reports.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-nav-link">
+                            <i class="bi bi-arrow-left"></i> Quay lại
+                        </a>
+                    <?php else: ?>
+                        <?php 
+                        $friendsUrl = 'friends.php' . ($isEmbed ? '?embed=1' : '?') . ($isEmbed ? '&' : '') . 'back=chat';
+                        ?>
+                        <a href="<?php echo $friendsUrl; ?>" class="sidebar-nav-link">
+                            <i class="bi bi-people-fill"></i> Bạn bè
+                            <?php if ($pendingCount > 0): ?>
+                                <span class="badge bg-danger ms-auto"><?php echo $pendingCount; ?></span>
+                            <?php endif; ?>
+                        </a>
+                        <?php if (!empty($backUrl)): ?>
+                            <a href="<?php echo htmlspecialchars($backUrl); ?>" class="sidebar-nav-link" <?php echo $isEmbed ? 'target="_self"' : 'target="_top"'; ?>>
+                                <i class="bi bi-arrow-left"></i> Quay lại
+                            </a>
+                        <?php else: ?>
+                            <a href="<?php echo ($_SESSION['role'] ?? '') === 'patient' ? 'dashboard_patient.php' : 'dashboard_student.php'; ?>" class="sidebar-nav-link" target="_top">
+                                <i class="bi bi-arrow-left"></i> Quay lại trang chủ
+                            </a>
                         <?php endif; ?>
-                    </a>
-                    <a href="<?php echo ($_SESSION['role'] ?? '') === 'patient' ? 'dashboard_patient.php' : 'dashboard_student.php'; ?>" class="sidebar-nav-link" target="_top">
-                        <i class="bi bi-arrow-left"></i> Quay lại trang chủ
-                    </a>
+                    <?php endif; ?>
                 </div>
                 
                 <?php if (!empty($friends)): ?>
@@ -702,7 +731,10 @@ if (!$isEmbed) {
                             <h4>Chưa có cuộc trò chuyện nào</h4>
                             <p>Bạn có thể bắt đầu trò chuyện bằng cách nhấp vào "Liên hệ người đăng" trên các bài đăng hoặc tìm kiếm người dùng khác để nhắn tin.</p>
                             <div class="empty-actions">
-                                <a href="friends.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="empty-btn empty-btn-primary">
+                                <?php 
+                                $friendsUrl = 'friends.php' . ($isEmbed ? '?embed=1' : '?') . ($isEmbed ? '&' : '') . 'back=chat';
+                                ?>
+                                <a href="<?php echo $friendsUrl; ?>" class="empty-btn empty-btn-primary">
                                     <i class="bi bi-chat-dots-fill"></i> Nhắn tin với bạn bè
                                 </a>
                             </div>
@@ -719,7 +751,7 @@ if (!$isEmbed) {
                                 $roleIcon = $isPatient ? 'bi-heart-pulse' : 'bi-mortarboard';
                                 $isFriend = in_array($conv['other_user_id'], $friendIds);
                             ?>
-                                <a href="chat.php?user_id=<?php echo $conv['other_user_id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="conversation-card">
+                                <a href="chat.php?user_id=<?php echo $conv['other_user_id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo $fromReports ? '&from=reports' : ''; ?>" class="conversation-card">
                                     <div class="conv-avatar-wrap">
                                         <?php if (!empty($conv['other_user_avatar']) && upload_exists($conv['other_user_avatar'])): ?>
                                             <img src="<?php echo htmlspecialchars(public_url_for($conv['other_user_avatar'])); ?>" class="conv-avatar-img <?php echo $roleClass; ?>" alt="">

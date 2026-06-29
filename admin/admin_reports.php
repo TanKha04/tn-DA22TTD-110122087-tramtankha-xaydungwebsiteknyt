@@ -86,6 +86,142 @@ try {
 } catch (Throwable $e) {}
 
 require_once 'header.php';
+
+// Fetch pending verifications and account requests counts for the sidebar menu
+$numPendingVerifications = 0;
+$numAccountRequests = 0;
+try {
+    $numPendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {}
+try {
+    $numAccountRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {}
+
+if (!$isEmbed) {
+    echo '<link rel="stylesheet" href="assets/css/dashboard-sidebar.css?v=' . time() . '">';
+    echo '<style>
+      .premium-navbar { display: none !important; }
+      body { padding-top: 0 !important; margin: 0 !important; }
+      html, body { margin: 0 !important; padding: 0 !important; }
+      .dashboard-container, .container-wide { padding: 0 !important; margin: 0 !important; max-width: 100% !important; width: 100% !important; }
+      .dashboard-layout { min-height: 100vh !important; margin: 0 !important; }
+      .dashboard-main { margin-top: 0 !important; padding-top: 0 !important; }
+      body > .dashboard-layout { margin-top: 0 !important; padding-top: 0 !important; }
+      .container.py-4 { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      footer, .footer, .bg-light.text-muted { display: none !important; }
+    </style>';
+    echo '<div class="dashboard-layout">
+      <!-- Sidebar -->
+      <aside class="dashboard-sidebar">
+        <div class="sidebar-header">
+          <a href="index.php" class="sidebar-brand">
+            <div class="sidebar-brand-icon">
+              <img src="ảnh/logo web.jpg" alt="Logo Kết nối Y tế" class="sidebar-logo-img">
+            </div>
+            <span>Kết nối Y tế</span>
+          </a>
+        </div>
+        <nav class="sidebar-menu">
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tổng quan</div>
+            <a href="admin_dashboard.php" class="sidebar-menu-item">
+              <i class="bi bi-grid-1x2-fill"></i>
+              <span>Bảng điều khiển</span>
+            </a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tổng hợp</div>
+            <a href="admin_dashboard.php?panel=approvals" class="sidebar-menu-item">
+              <i class="bi bi-clock-history"></i>
+              <span>Lịch sử xét duyệt</span>
+            </a>
+            <a href="admin_dashboard.php?panel=verify-requests" class="sidebar-menu-item">
+              <i class="bi bi-mortarboard-fill"></i>
+              <span>Yêu cầu xác thực</span>' . 
+              ($numPendingVerifications > 0 ? ' <span class="badge bg-success">' . $numPendingVerifications . '</span>' : '') . 
+            '</a>
+            <a href="admin_dashboard.php?panel=new-users" class="sidebar-menu-item">
+              <i class="bi bi-person-lines-fill"></i>
+              <span>Người dùng mới</span>
+            </a>
+            <a href="admin_dashboard.php?panel=comments" class="sidebar-menu-item">
+              <i class="bi bi-chat-square-quote-fill"></i>
+              <span>Kiểm duyệt bình luận</span>
+            </a>
+            <a href="admin_dashboard.php?panel=ratings" class="sidebar-menu-item">
+              <i class="bi bi-stars"></i>
+              <span>Đánh giá</span>
+            </a>
+            <a href="admin_dashboard.php?panel=user-requests" class="sidebar-menu-item">
+              <i class="bi bi-envelope-paper-fill"></i>
+              <span>Yêu cầu người dùng</span>' . 
+              ($numAccountRequests > 0 ? ' <span class="badge bg-danger">' . $numAccountRequests . '</span>' : '') . 
+            '</a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Trang quản trị</div>
+            <a href="admin_users.php" class="sidebar-menu-item">
+              <i class="bi bi-people-gear"></i>
+              <span>Người dùng</span>
+            </a>
+            <a href="admin_verifications.php" class="sidebar-menu-item">
+              <i class="bi bi-mortarboard-fill"></i>
+              <span>Xác minh</span>
+            </a>
+            <a href="admin_posts.php" class="sidebar-menu-item">
+              <i class="bi bi-journal-text"></i>
+              <span>Bài viết</span>
+            </a>
+            <a href="admin_favorites.php" class="sidebar-menu-item">
+              <i class="bi bi-heart-fill"></i>
+              <span>Yêu thích</span>
+            </a>
+            <a href="admin_reports.php" class="sidebar-menu-item active">
+              <i class="bi bi-bar-chart-fill"></i>
+              <span>Thống kê</span>
+            </a>
+            <a href="admin_send_notification.php" class="sidebar-menu-item">
+              <i class="bi bi-megaphone-fill"></i>
+              <span>Thông báo</span>
+            </a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tài khoản</div>
+            <a href="ai_assistant.php" class="sidebar-menu-item" style="background:linear-gradient(135deg,rgba(14,165,233,0.1),rgba(139,92,246,0.1));border:1px solid rgba(14,165,233,0.2);border-radius:10px;margin-bottom:4px;">
+                <i class="bi bi-stars" style="color:#0ea5e9;"></i>
+                <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;">Trợ lý AI</span>
+                <span class="badge" style="background:linear-gradient(135deg,#0ea5e9,#7c3aed);font-size:.6rem;padding:2px 6px;border-radius:10px;color:#fff;">MỚI</span>
+            </a>
+            <a href="edit_profile.php" class="sidebar-menu-item">
+              <i class="bi bi-person-badge-fill"></i>
+              <span>Hồ sơ</span>
+            </a>
+            <a href="logout.php" class="sidebar-menu-item" style="color: #f87171;">
+              <i class="bi bi-box-arrow-right"></i>
+              <span>Đăng xuất</span>
+            </a>
+          </div>
+        </nav>
+      </aside>
+      <!-- Overlay for mobile -->
+      <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+      <!-- Main content -->
+      <main class="dashboard-main">
+        <div class="dashboard-topbar">
+          <div class="d-flex align-items-center">
+            <button class="mobile-menu-btn me-2" onclick="toggleSidebar()">
+              <i class="bi bi-list"></i>
+            </button>
+            <h1 class="topbar-title">Thống kê</h1>
+          </div>
+          <div class="topbar-breadcrumb">
+            <a href="index.php"><i class="bi bi-house"></i> Trang chủ</a>
+            <span>/</span>
+            <span>Quản trị viên</span>
+          </div>
+        </div>
+        <div class="dashboard-content" style="padding: 1.5rem;">';
+}
 ?>
 
 <style>
@@ -167,16 +303,14 @@ require_once 'header.php';
                     <p>Tổng quan hoạt động của hệ thống Kết nối Y tế</p>
                 </div>
             </div>
-            <?php if ($isEmbed): ?>
-            <a href="#" class="stats-back" onclick="window.parent.showSection('welcome', 'Bảng điều khiển'); return false;"><i class="bi bi-arrow-left"></i> Quay lại</a>
-            <?php else: ?>
+            <?php if (!$isEmbed): ?>
             <a href="admin.php" class="stats-back"><i class="bi bi-arrow-left"></i> Quay lại</a>
             <?php endif; ?>
         </div>
 
         <!-- Main Stats Cards -->
         <div class="stats-grid">
-            <a href="admin_users.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="stat-card blue">
+            <a href="admin_users.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="stat-card blue">
                 <div class="stat-card-header">
                     <div class="stat-card-icon"><i class="bi bi-people-fill"></i></div>
                     <span class="stat-card-change up">+<?php echo (int)($userStats['new_week'] ?? 0); ?> tuần này</span>
@@ -184,7 +318,7 @@ require_once 'header.php';
                 <div class="stat-card-value"><?php echo number_format((int)($userStats['total'] ?? 0)); ?></div>
                 <div class="stat-card-label">Tổng người dùng</div>
             </a>
-            <a href="admin_posts.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="stat-card green">
+            <a href="admin_posts.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="stat-card green">
                 <div class="stat-card-header">
                     <div class="stat-card-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
                     <span class="stat-card-change up">+<?php echo (int)($postStats['new_week'] ?? 0); ?> tuần này</span>
@@ -192,7 +326,7 @@ require_once 'header.php';
                 <div class="stat-card-value"><?php echo number_format((int)($postStats['total'] ?? 0)); ?></div>
                 <div class="stat-card-label">Tổng bài đăng</div>
             </a>
-            <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="stat-card purple">
+            <a href="conversations.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="stat-card purple">
                 <div class="stat-card-header">
                     <div class="stat-card-icon"><i class="bi bi-chat-dots-fill"></i></div>
                     <span class="stat-card-change up">+<?php echo (int)($messageStats['week'] ?? 0); ?> tuần này</span>
@@ -214,23 +348,23 @@ require_once 'header.php';
             <div class="stats-section">
                 <div class="stats-section-title"><i class="bi bi-people-fill"></i> Chi tiết người dùng</div>
                 <div class="detail-grid">
-                    <a href="admin_users.php?role=student<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_users.php?role=student&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #3b82f6;"><?php echo (int)($userStats['students'] ?? 0); ?></div>
                         <div class="detail-label">Sinh viên Y khoa</div>
                     </a>
-                    <a href="admin_users.php?role=patient<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_users.php?role=patient&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #10b981;"><?php echo (int)($userStats['patients'] ?? 0); ?></div>
                         <div class="detail-label">Bệnh nhân</div>
                     </a>
-                    <a href="admin_verifications.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_verifications.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #8b5cf6;"><?php echo (int)($userStats['verified'] ?? 0); ?></div>
                         <div class="detail-label">Đã xác minh</div>
                     </a>
-                    <a href="admin_users.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_users.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #f59e0b;"><?php echo (int)($userStats['new_today'] ?? 0); ?></div>
                         <div class="detail-label">Mới hôm nay</div>
                     </a>
-                    <a href="admin_users.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_users.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #ec4899;"><?php echo (int)($userStats['new_month'] ?? 0); ?></div>
                         <div class="detail-label">Mới tháng này</div>
                     </a>
@@ -241,23 +375,23 @@ require_once 'header.php';
             <div class="stats-section">
                 <div class="stats-section-title"><i class="bi bi-file-earmark-text-fill"></i> Chi tiết bài đăng</div>
                 <div class="detail-grid">
-                    <a href="admin_posts.php?type=recruitment<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_posts.php?type=recruitment&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #3b82f6;"><?php echo (int)($postStats['recruitment'] ?? 0); ?></div>
                         <div class="detail-label">Tin tuyển dụng</div>
                     </a>
-                    <a href="admin_posts.php?type=application<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_posts.php?type=application&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #10b981;"><?php echo (int)($postStats['application'] ?? 0); ?></div>
                         <div class="detail-label">Tin ứng tuyển</div>
                     </a>
-                    <a href="admin_posts.php?status=open<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_posts.php?status=open&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #22c55e;"><?php echo (int)($postStats['open'] ?? 0); ?></div>
                         <div class="detail-label">Đang mở</div>
                     </a>
-                    <a href="admin_posts.php?status=taken<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_posts.php?status=taken&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #f59e0b;"><?php echo (int)($postStats['taken'] ?? 0); ?></div>
                         <div class="detail-label">Đã nhận</div>
                     </a>
-                    <a href="admin_posts.php?status=closed<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
+                    <a href="admin_posts.php?status=closed&from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                         <div class="detail-value" style="color: #64748b;"><?php echo (int)($postStats['closed'] ?? 0); ?></div>
                         <div class="detail-label">Đã đóng</div>
                     </a>
@@ -269,7 +403,7 @@ require_once 'header.php';
         <div class="stats-section">
             <div class="stats-section-title"><i class="bi bi-activity"></i> Hoạt động khác</div>
             <div class="detail-grid">
-                <a href="admin_favorites.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="detail-item">
+                <a href="admin_favorites.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                     <div class="detail-value" style="color: #ec4899;"><?php echo (int)($favoriteStats['total'] ?? 0); ?></div>
                     <div class="detail-label">Lượt yêu thích</div>
                 </a>
@@ -285,7 +419,7 @@ require_once 'header.php';
                     <div class="detail-value" style="color: #8b5cf6;"><?php echo (int)($commentStats['total'] ?? 0); ?></div>
                     <div class="detail-label">Bình luận</div>
                 </div>
-                <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="detail-item">
+                <a href="conversations.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="detail-item">
                     <div class="detail-value" style="color: #06b6d4;"><?php echo (int)($messageStats['today'] ?? 0); ?></div>
                     <div class="detail-label">Tin nhắn hôm nay</div>
                 </a>
@@ -344,5 +478,28 @@ require_once 'header.php';
         </div>
     </div>
 </div>
+<?php if ($isEmbed): ?>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+<?php else: ?>
+        </div>
+      </main>
+    </div>
+    <script>
+      function toggleSidebar() {
+        var sidebar = document.querySelector('.dashboard-sidebar');
+        var overlay = document.querySelector('.sidebar-overlay');
+        if (sidebar) sidebar.classList.toggle('show');
+        if (overlay) overlay.classList.toggle('show');
+      }
 
-<?php require_once 'footer.php'; ?>
+      function closeSidebar() {
+        var sidebar = document.querySelector('.dashboard-sidebar');
+        var overlay = document.querySelector('.sidebar-overlay');
+        if (sidebar) sidebar.classList.remove('show');
+        if (overlay) overlay.classList.remove('show');
+      }
+    </script>
+    <?php require_once 'footer.php'; ?>
+<?php endif; ?>

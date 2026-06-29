@@ -115,7 +115,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['message'])) {
 
             // Redirect về trang chat với user_id
             $embedParam = isset($_GET['embed']) && $_GET['embed'] == '1' ? '&embed=1' : '';
-            header('Location: chat.php?user_id=' . $other_user_id . $embedParam);
+            $fromParam = isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : '';
+            header('Location: chat.php?user_id=' . $other_user_id . $embedParam . $fromParam);
             exit;
         } catch (PDOException $e) {
             error_log('Chat send failed: ' . $e->getMessage());
@@ -181,13 +182,19 @@ if (!$isEmbed) {
                 <span>Tin nhắn</span>
             </div>
             <div class="sidebar-nav">
-                <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-link">
-                    <i class="bi bi-arrow-left"></i> Tất cả cuộc trò chuyện
-                </a>
-                <a href="friends.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-link">
+                <?php if (isset($_GET['back']) && $isEmbed): ?>
+                    <a href="#" onclick="if (window.parent && typeof window.parent.showSection === 'function') { window.parent.showSection('<?php echo htmlspecialchars($_GET['back']); ?>', ''); return false; }" class="sidebar-link">
+                        <i class="bi bi-arrow-left"></i> Quay lại trang trước
+                    </a>
+                <?php else: ?>
+                    <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="sidebar-link">
+                        <i class="bi bi-arrow-left"></i> Tất cả cuộc trò chuyện
+                    </a>
+                <?php endif; ?>
+                <a href="friends.php<?php echo $isEmbed ? '?embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="sidebar-link">
                     <i class="bi bi-people"></i> Danh sách bạn bè
                 </a>
-                <a href="view_profile.php?id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="sidebar-link">
+                <a href="view_profile.php?id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="sidebar-link">
                     <i class="bi bi-person"></i> Xem hồ sơ
                 </a>
             </div>
@@ -205,7 +212,7 @@ if (!$isEmbed) {
             <?php else: ?>
             <div class="friend-status-box info">
                 <i class="bi bi-person-plus"></i>
-                <a href="view_profile.php?id=<?php echo $other_user_id; ?>">Gửi lời mời kết bạn</a>
+                <a href="view_profile.php?id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>">Gửi lời mời kết bạn</a>
             </div>
             <?php endif; ?>
         </div>
@@ -247,14 +254,14 @@ if (!$isEmbed) {
                 </div>
                 <div class="chat-header-actions">
                     <?php if (($_SESSION['role'] ?? '') === 'patient' && ($other_user['role'] ?? '') === 'student'): ?>
-                        <a href="create_appointment.php?student_id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="header-action-btn appointment-btn" title="Đặt lịch khám">
+                        <a href="create_appointment.php?student_id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="header-action-btn appointment-btn" title="Đặt lịch khám">
                             <i class="bi bi-calendar-plus-fill"></i>
                         </a>
                     <?php endif; ?>
-                    <a href="video_call.php?with=<?php echo $other_user_id; ?>" class="header-action-btn video-call-btn" title="Gọi video">
+                    <a href="video_call.php?with=<?php echo $other_user_id; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="header-action-btn video-call-btn" title="Gọi video">
                         <i class="bi bi-camera-video-fill"></i>
                     </a>
-                    <a href="view_profile.php?id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="header-action-btn" title="Xem hồ sơ">
+                    <a href="view_profile.php?id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="header-action-btn" title="Xem hồ sơ">
                         <i class="bi bi-person"></i>
                     </a>
                 </div>
@@ -305,7 +312,7 @@ if (!$isEmbed) {
                     <i class="bi bi-exclamation-circle me-1"></i> <?php echo htmlspecialchars($send_error); ?>
                 </div>
                 <?php endif; ?>
-                <form method="post" action="chat.php?user_id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="chat-form" id="chatForm">
+                <form method="post" action="chat.php?user_id=<?php echo $other_user_id; ?><?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo isset($_GET['from']) && $_GET['from'] === 'reports' ? '&from=reports' : ''; ?>" class="chat-form" id="chatForm">
                     <div class="input-wrapper">
                         <textarea name="message" class="chat-input" rows="1" placeholder="Nhập tin nhắn..." required id="messageInput"></textarea>
                     </div>

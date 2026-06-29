@@ -631,6 +631,14 @@ require_once 'header.php';
             </div>
         </div>
 
+        <!-- Nút Trở về lịch sử nhận việc -->
+        <div class="mb-3 no-print">
+            <a href="assignment_history.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 fw-semibold" style="border-radius: 12px; padding: 0.5rem 1.25rem; font-size: 0.95rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569;">
+                <i class="bi bi-arrow-left"></i>
+                Quay lại Lịch sử nhận việc
+            </a>
+        </div>
+
         <!-- ─────────────────────────────────────────────────────────────
         THÔNG TIN TÓM TẮT HỢP ĐỒNG / LỊCH HẸN
         ───────────────────────────────────────────────────────────── -->

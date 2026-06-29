@@ -838,7 +838,7 @@ function get_role_label($role, $is_admin = false) {
                         <i class="bi bi-pencil-fill"></i> Chỉnh sửa hồ sơ
                     </a>
                 <?php elseif (is_logged_in()): ?>
-                    <a href="chat.php?user_id=<?php echo $user['id']; ?>" class="profile-action-btn primary">
+                    <a href="chat.php?user_id=<?php echo $user['id']; ?>" onclick="if(window.parent && typeof window.parent.openDirectChat === 'function') { window.parent.openDirectChat(<?php echo $user['id']; ?>); return false; }" class="profile-action-btn primary">
                         <i class="bi bi-chat-dots-fill"></i> Nhắn tin
                     </a>
                 <?php else: ?>

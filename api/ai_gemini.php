@@ -18,10 +18,26 @@ $input = json_decode(file_get_contents('php://input'), true);
 $message = trim($input['message'] ?? $_POST['message'] ?? '');
 $action  = $input['action'] ?? 'chat'; // chat | symptom_check | suggest_students | clear
 $userId  = $_SESSION['user_id'] ?? null;
+$userRole = $_SESSION['role'] ?? 'patient';
+if (is_admin_user()) {
+    $userRole = 'admin';
+}
+$userName = $_SESSION['name'] ?? 'Người dùng';
 
 if (empty($message) && $action === 'chat') {
     echo json_encode(['error' => 'Tin nhắn không được để trống']);
     exit;
+}
+
+function stripAccents($str) {
+    $str = preg_replace("/(à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ)/u", 'a', $str);
+    $str = preg_replace("/(è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ)/u", 'e', $str);
+    $str = preg_replace("/(ì|í|ị|ỉ|ĩ)/u", 'i', $str);
+    $str = preg_replace("/(ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ)/u", 'o', $str);
+    $str = preg_replace("/(ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ)/u", 'u', $str);
+    $str = preg_replace("/(ỳ|ý|ỵ|ỷ|ỹ)/u", 'y', $str);
+    $str = preg_replace("/(đ)/u", 'd', $str);
+    return $str;
 }
 
 /**
@@ -55,12 +71,48 @@ function isQueryOnTopic($message) {
         'chào', 'hello', 'hi', 'hey', 'cảm ơn', 'cám ơn', 'thank', 'tạm biệt', 'bye'
     ];
     
+    $qUnaccented = stripAccents($q);
     foreach ($onTopicPatterns as $pattern) {
-        if (mb_strpos($q, $pattern) !== false) {
+        if (mb_strpos($q, $pattern) !== false || mb_strpos($qUnaccented, stripAccents($pattern)) !== false) {
             return true;
         }
     }
     
+    return false;
+}
+
+/**
+ * Kiểm tra xem câu hỏi có thuộc phạm vi nhạy cảm/quản trị của Admin hay không
+ */
+function isAdminOnlyQuery($message) {
+    $q = mb_strtolower(trim($message), 'UTF-8');
+    $adminKeywords = [
+        'duyệt xác thực', 'duyệt tài khoản', 'duyệt sinh viên', 'phê duyệt tài khoản', 'xác minh sinh viên',
+        'xử lý vi phạm', 'báo cáo vi phạm', 'xử lý báo cáo', 'cảnh cáo tài khoản', 'tài khoản spam', 'cảnh cáo spam',
+        'thống kê hệ thống', 'báo cáo hệ thống', 'tổng số người dùng', 'sinh viên đang chờ duyệt', 'bệnh nhân đang chờ duyệt',
+        'yêu cầu cấp tài khoản đang chờ', 'duyệt yêu cầu đăng bài'
+    ];
+    foreach ($adminKeywords as $kw) {
+        if (mb_strpos($q, $kw) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Nhận diện xem Admin có muốn lấy danh sách chờ duyệt hay không
+ */
+function detectAdminActionIntent($message) {
+    $q = mb_strtolower(trim($message), 'UTF-8');
+    $patterns = [
+        'duyệt', 'xác minh', 'yêu cầu', 'chờ duyệt', 'chờ xác thực', 'danh sách chờ', 'pending', 'verification'
+    ];
+    foreach ($patterns as $p) {
+        if (mb_strpos($q, $p) !== false) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -730,14 +782,24 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
     }
 }
 
-/**
- * Trả về Phản hồi Cục bộ/Offline dựa trên từ khóa phù hợp
- */
 function getLocalFallbackResponse($message, $userRole) {
     $q = mb_strtolower(trim($message), 'UTF-8');
     
+    // Tách từ để tránh khớp trùng các cụm từ ngắn như "hi" trong "nhiêu", "nhiều"
+    $words = preg_split('/[\s,\.!?;:\-\/\(\)]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
+    $isGreeting = false;
+    foreach ($words as $w) {
+        if (in_array($w, ['hi', 'hello', 'hey', 'chào', 'chao'], true)) {
+            $isGreeting = true;
+            break;
+        }
+    }
+    if (!$isGreeting && (mb_strpos($q, 'xin chào') !== false || mb_strpos($q, 'xin chao') !== false)) {
+        $isGreeting = true;
+    }
+    
     // Chào hỏi
-    if (preg_match('/xin chào|hello|hi|chào|hey/ui', $q)) {
+    if ($isGreeting) {
         if ($userRole === 'student') {
             return "Xin chào! Tôi là trợ lý ảo của hệ thống Kết nối Y tế (dành cho Sinh viên). Tôi có thể hỗ trợ bạn giải đáp thắc mắc về quy trình nhận việc, chăm sóc bệnh nhân hoặc cách tìm bệnh nhân phù hợp. Bạn cần giúp gì?";
         }
@@ -764,6 +826,11 @@ function getLocalFallbackResponse($message, $userRole) {
         }
     }
     
+    // Đánh giá (được đẩy lên trước để không bị trùng khớp bởi "giá" trong "đánh giá")
+    if (preg_match('/đánh giá|review|nhận xét|sao|rating/ui', $q)) {
+        return "Hệ thống đánh giá giúp xây dựng uy tín:\n⭐ Sau khi hoàn thành dịch vụ, bạn có thể đánh giá sinh viên từ 1-5 sao kèm nhận xét\n⭐ Đánh giá tốt giúp sinh viên được nhiều người tin tưởng\n\nHãy đánh giá công bằng để giúp cộng đồng nhé!";
+    }
+    
     // Thanh toán
     if (preg_match('/thanh toán|giá|chi phí|phí|tiền|trả/ui', $q)) {
         return "Hệ thống Kết nối Y tế hoàn toàn **MIỄN PHÍ** cho việc đăng tin và kết nối. Về chi phí dịch vụ chăm sóc, bạn và sinh viên sẽ tự thỏa thuận trực tiếp. Chúng tôi khuyến nghị thảo luận rõ ràng về mức thù lao trước khi bắt đầu hợp tác.";
@@ -777,11 +844,6 @@ function getLocalFallbackResponse($message, $userRole) {
     // Liên hệ
     if (preg_match('/liên hệ|hỗ trợ|support|giúp đỡ|admin/ui', $q)) {
         return "Bạn có thể liên hệ hỗ trợ qua:\n📧 Email: tramtankhatv@gmail.com\n💬 Tin nhắn hệ thống: Vào mục [Hỗ trợ](account_request.php) để gửi phản hồi\n\nChúng tôi sẽ phản hồi trong vòng 24 giờ làm việc.";
-    }
-    
-    // Đánh giá
-    if (preg_match('/đánh giá|review|nhận xét|sao|rating/ui', $q)) {
-        return "Hệ thống đánh giá giúp xây dựng uy tín:\n⭐ Sau khi hoàn thành dịch vụ, bạn có thể đánh giá sinh viên từ 1-5 sao kèm nhận xét\n⭐ Đánh giá tốt giúp sinh viên được nhiều người tin tưởng\n\nHãy đánh giá công bằng để giúp cộng đồng nhé!";
     }
     
     // Tin nhắn
@@ -946,13 +1008,32 @@ if (!$userId) {
     $history = $dbHistory;
 }
 
-// Lấy thông tin cá nhân hóa từ Session
-$userRole = $_SESSION['role'] ?? 'patient';
-$userName = $_SESSION['name'] ?? 'Người dùng';
+// Query real-time statistics if the user is an admin
+$systemStats = '';
+if ($userRole === 'admin') {
+    try {
+        $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+        $totalStudents = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role='student'")->fetchColumn();
+        $totalPatients = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role='patient'")->fetchColumn();
+        $pendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+        $pendingRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+        
+        $systemStats = "
+=== DỮ LIỆU HỆ THỐNG THỰC TẾ (REAL-TIME SYSTEM STATS) ===
+- Tổng số người dùng đăng ký: $totalUsers
+  + Sinh viên Y khoa: $totalStudents
+  + Bệnh nhân / Người cần chăm sóc: $totalPatients
+- Số lượng hồ sơ xác minh sinh viên đang chờ duyệt: $pendingVerifications
+- Số lượng yêu cầu cấp tài khoản đăng bài đang chờ duyệt: $pendingRequests
+";
+    } catch (Exception $e) {
+        error_log('[AI_GEMINI] Error querying stats for admin: ' . $e->getMessage());
+    }
+}
 
 // System prompt chuyên sâu về y tế Việt Nam - Cá nhân hóa động theo Vai trò
 $systemPrompt = "Bạn là Trợ lý Y tế AI được thiết kế đặc biệt cho hệ thống 'Kết nối Y tế' (nền tảng kết nối bệnh nhân và sinh viên y khoa tại Việt Nam).
-Người bạn đang trò chuyện cùng là **" . $userName . "**, có vai trò là **" . ($userRole === 'student' ? 'Sinh viên Y khoa' : 'Bệnh nhân / Người cần chăm sóc') . "**.
+Người bạn đang trò chuyện cùng là **" . $userName . "**, có vai trò là **" . ($userRole === 'admin' ? 'Quản trị viên (Admin)' : ($userRole === 'student' ? 'Sinh viên Y khoa' : 'Bệnh nhân / Người cần chăm sóc')) . "**.
 
 THÔNG TIN VỀ HỆ THỐNG:
 - Kết nối Y tế giúp bệnh nhân tìm sinh viên y khoa hỗ trợ các dịch vụ chăm sóc sức khỏe tại nhà miễn phí kết nối.
@@ -967,7 +1048,22 @@ Trước khi viết câu trả lời cho bệnh nhân, bạn PHẢI thực hiệ
 - LUÔN LUÔN mở đầu bằng lời hỏi thăm ân cần, trấn an tinh thần và thể hiện sự thấu cảm sâu sắc (Empathy) với tình trạng hiện tại của người bệnh. Tránh dùng giọng văn máy móc, lạnh lùng.
 ";
 
-if ($userRole === 'student') {
+if ($userRole === 'admin') {
+    $systemPrompt .= "
+- Đối tượng là **Quản trị viên (Admin)**:
+  + Trò chuyện bằng giọng văn chuyên nghiệp, mang tính tham mưu hỗ trợ quản trị và báo cáo số liệu chính xác.
+  + Giải đáp các câu hỏi về quy trình vận hành hệ thống, kiểm duyệt tài khoản, xử lý báo cáo vi phạm, hoặc soạn các mẫu thông báo cảnh cáo.
+  + Sử dụng dữ liệu hệ thống thực tế được cung cấp ở cuối để trả lời các câu hỏi về số liệu thống kê hiện tại của hệ thống.
+  + Điều hướng Admin qua các liên kết Markdown chuẩn của trang quản trị:
+    * Bảng điều khiển quản trị: [Bảng điều khiển Admin](admin_dashboard.php)
+    * Danh sách hồ sơ sinh viên chờ duyệt: [Duyệt xác minh sinh viên](admin_dashboard.php?panel=verify-requests) hoặc [Trang xác minh](admin_verifications.php)
+    * Danh sách yêu cầu đăng bài của bệnh nhân: [Duyệt yêu cầu đăng bài](admin_dashboard.php?panel=user-requests)
+    * Danh sách người dùng mới: [Người dùng mới](admin_dashboard.php?panel=new-users)
+    * Quản lý bài đăng: [Danh sách bài đăng](admin_posts.php)
+    * Thống kê & Báo cáo: [Báo cáo hệ thống](admin_reports.php)
+    * Gửi thông báo hệ thống: [Gửi thông báo](admin_send_notification.php)
+$systemStats";
+} elseif ($userRole === 'student') {
     $systemPrompt .= "
 - Đối tượng là **Sinh viên Y khoa / Học viên ngành Y**:
   + Trao đổi bằng giọng văn mang tính chuyên môn cao, tôn trọng, đồng nghiệp và mang tính học thuật.
@@ -988,6 +1084,22 @@ if ($userRole === 'student') {
 
 $systemPrompt .= "
 
+=== NGHIỆP VỤ HỆ THỐNG (BUSINESS OPERATIONS) ===
+Bạn có nhiệm vụ giải đáp tất cả các câu hỏi về nghiệp vụ của hệ thống Kết nối Y tế cho cả 3 vai trò (Quản trị viên, Sinh viên, Bệnh nhân) khi được hỏi:
+1. **Nghiệp vụ Quản trị viên (Admin):**
+   - **Xác minh sinh viên:** Admin kiểm tra thẻ sinh viên, bảng điểm tại mục \"Yêu cầu xác thực\" hoặc [Trang xác minh](admin_verifications.php) và nhấn Duyệt (cấp tích xanh ✅) hoặc Từ chối.
+   - **Duyệt bài đăng:** Admin phê duyệt các yêu cầu xin cấp quyền đăng bài của bệnh nhân tại mục \"Yêu cầu người dùng\".
+   - **Kiểm duyệt bình luận:** Admin ẩn/hiện hoặc xóa các bình luận vi phạm tiêu chuẩn cộng đồng.
+   - **Quản lý người dùng:** Xem thống kê hệ thống, gửi thông báo toàn hệ thống.
+2. **Nghiệp vụ Sinh viên Y khoa:**
+   - **Xác thực tài khoản:** Sinh viên tải ảnh thẻ sinh viên/bảng điểm tại mục [Yêu cầu xác minh tài khoản](request_verification.php) để chờ Admin duyệt.
+   - **Nhận việc & Điểm danh:** Sinh viên ứng tuyển vào tin của bệnh nhân, sau khi được chấp nhận sẽ thực hiện công việc và quét mã QR của bệnh nhân để điểm danh chấm công hàng ngày.
+   - **Xem lịch sử:** Xem tiến độ tại [Lịch sử nhận việc](assignment_history.php).
+3. **Nghiệp vụ Bệnh nhân:**
+   - **Đăng tin tuyển dụng:** Bệnh nhân tạo tin tìm sinh viên tại [Đăng tin tìm sinh viên](create_recruitment.php) để sinh viên ứng tuyển.
+   - **Tạo lịch hẹn & QR Code:** Bệnh nhân xác nhận lịch hẹn với sinh viên, hiển thị mã QR để sinh viên quét điểm danh khi đến chăm sóc.
+   - **Đánh giá:** Bệnh nhân đánh giá từ 1-5 sao kèm nhận xét cho sinh viên sau khi hoàn thành công việc.
+
 === QUY TẮC TRÌNH BÀY MARKDOWN NÂNG CAO ===
 - Bạn ĐƯỢC PHÉP và KHUYẾN KHÍCH sử dụng các định dạng Markdown cao cấp để thông tin trực quan:
   + Dùng cấu trúc cảnh báo nguy hiểm:
@@ -1004,8 +1116,11 @@ $systemPrompt .= "
 - KHÔNG bao giờ tự kê đơn thuốc cụ thể (ví dụ: không ghi liều lượng thuốc tây y cụ thể như Amoxicillin 500mg, Panadol... mà chỉ khuyên dùng các nhóm thuốc thông dụng như hạ sốt paracetamol khi sốt cao, hoặc nước bù điện giải Oresol).
 - KHÔNG đưa ra chẩn đoán xác định bệnh cụ thể mà luôn dùng cụm từ 'triệu chứng có thể liên quan đến...'.
 - PHẢI trả lời 100% bằng TIẾNG VIỆT rõ ràng, mạch lạc.
-- Nếu người dùng hỏi những câu hỏi KHÔNG LIÊN QUAN đến lĩnh vực Y tế, chăm sóc sức khỏe, y học hoặc các tính năng, hoạt động, nhu cầu sử dụng của website \"Kết nối Y tế\" (ví dụ: yêu cầu giải toán, làm thơ, viết mã/code lập trình, hỏi về thời tiết, lịch sử, địa lý, danh nhân, âm nhạc, phim ảnh, kể chuyện cười, hoặc trò chuyện tán gẫu phiếm không liên quan), bạn PHẢI từ chối trả lời và hiển thị DUY NHẤT đoạn thông báo sau (giữ nguyên từng từ, dấu câu, emoji và không thêm bất kỳ văn bản nào khác):
+- Nếu người dùng có vai trò là 'Bệnh nhân / Người cần chăm sóc' (patient) hoặc 'Sinh viên Y khoa' (student) nhưng lại hỏi các câu hỏi hoặc yêu cầu thực hiện các công việc thuộc phạm vi quản trị/nghiệp vụ của Quản trị viên (Admin) (ví dụ: duyệt xác minh, duyệt tài khoản, duyệt bài đăng, xử lý báo cáo vi phạm, xem thống kê hệ thống toàn cục, danh sách chờ duyệt của admin, v.v.), bạn PHẢI từ chối trả lời và hiển thị DUY NHẤT đoạn thông báo sau (giữ nguyên từng từ, dấu câu, emoji và không thêm bất kỳ văn bản nào khác):
+⚠️ **Thông báo:** Quyền truy cập bị từ chối. Câu hỏi này liên quan đến chức năng quản trị hệ thống và chỉ dành cho Quản trị viên.
+- Nếu người dùng hỏi những câu hỏi KHÔNG LIÊN QUAN đến lĩnh vực Y tế, chăm sóc sức khỏe, y học hoặc các tính năng, hoạt động, quản lý và nhu cầu sử dụng của website \"Kết nối Y tế\" (ví dụ: yêu cầu giải toán, làm thơ, viết mã/code lập trình, hỏi về thời tiết, lịch sử, địa lý, danh nhân, âm nhạc, phim ảnh, kể chuyện cười, hoặc trò chuyện tán gẫu phiếm không liên quan), bạn PHẢI từ chối trả lời và hiển thị DUY NHẤT đoạn thông báo sau (giữ nguyên từng từ, dấu câu, emoji và không thêm bất kỳ văn bản nào khác):
 ⚠️ **Thông báo:** Tôi là Trợ lý Y tế AI của hệ thống Kết nối Y tế. Tôi chỉ hỗ trợ giải đáp các câu hỏi liên quan đến lĩnh vực Y tế, chăm sóc sức khỏe và hướng dẫn vận hành hệ thống này. Vui lòng đặt câu hỏi phù hợp với phạm vi hỗ trợ.
+Lưu ý quan trọng: Các câu hỏi của Quản trị viên (Admin) về thống kê hệ thống, xếp hạng/đánh giá sinh viên, hoạt động của người dùng, hoặc các nghiệp vụ quản lý khác (ví dụ: \"sinh viên nào được xếp cao nhất\", \"số lượng đánh giá\", v.v.) đều là câu hỏi HỢP LỆ và liên quan trực tiếp đến hệ thống, bạn TUYỆT ĐỐI không được coi là off-topic mà phải trả lời bình thường bằng cách hướng dẫn hoặc giải thích tính năng tương ứng.
 
 === FORMAT BẮT BUỘC CHO TRIỆU CHỨNG NGHIÊM TRỌNG/PHỨC TẠP (RED FLAGS) ===
 Khi phát hiện triệu chứng nguy hiểm (Đau ngực, Khó thở dữ dội, Co giật, Liệt, Tê bì nửa người đột ngột), bạn BẮT BUỘC trả lời đúng theo cấu trúc sau (giữ nguyên emoji và thứ tự):
@@ -1076,7 +1191,7 @@ function callGeminiAPI($message, $history, $systemPrompt) {
         ]
     ];
 
-    $model = defined('GEMINI_MODEL') && GEMINI_MODEL !== '' ? GEMINI_MODEL : 'gemini-2.5-flash';
+    $model = defined('GEMINI_MODEL') && GEMINI_MODEL !== '' ? GEMINI_MODEL : 'gemini-3.1-flash-lite';
     $apiUrl = defined('GEMINI_API_URL') ? GEMINI_API_URL : 
               "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent";
     
@@ -1134,7 +1249,7 @@ function callGeminiForSymptom($prompt) {
         ]
     ];
 
-    $model = defined('GEMINI_MODEL') && GEMINI_MODEL !== '' ? GEMINI_MODEL : 'gemini-2.5-flash';
+    $model = defined('GEMINI_MODEL') && GEMINI_MODEL !== '' ? GEMINI_MODEL : 'gemini-3.1-flash-lite';
     $apiUrl = defined('GEMINI_API_URL') ? GEMINI_API_URL :
               "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent";
 
@@ -1287,52 +1402,6 @@ Chỉ trả về JSON hợp lệ, không thêm text ngoài.";
     exit;
 }
 
-// Kiểm tra xem câu hỏi có liên quan đến Y tế hoặc Hệ thống hay không
-if ($action === 'chat' && !isQueryOnTopic($message)) {
-    $reply = "⚠️ **Thông báo:** Tôi là Trợ lý Y tế AI của hệ thống Kết nối Y tế. Tôi chỉ hỗ trợ giải đáp các câu hỏi liên quan đến lĩnh vực Y tế, chăm sóc sức khỏe và hướng dẫn vận hành hệ thống này. Vui lòng đặt câu hỏi phù hợp với phạm vi hỗ trợ.";
-    $source = 'fallback';
-    
-    // Lưu tin nhắn user vào DB hoặc Session
-    if ($userId && $conversationId) {
-        try {
-            $stmt = $pdo->prepare("INSERT INTO ai_messages (conversation_id, role, content, source) VALUES (?, 'user', ?, 'user')");
-            $stmt->execute([$conversationId, $message]);
-            
-            $stmt = $pdo->prepare("INSERT INTO ai_messages (conversation_id, role, content, source) VALUES (?, 'model', ?, ?)");
-            $stmt->execute([$conversationId, $reply, $source]);
-            
-            $stmt = $pdo->prepare("UPDATE ai_conversations SET updated_at = NOW() WHERE id = ?");
-            $stmt->execute([$conversationId]);
-            
-            // Tự động tóm tắt làm tiêu đề hội thoại nếu là tin nhắn đầu tiên
-            if (count($history) === 0) {
-                $title = mb_substr($message, 0, 40, 'UTF-8');
-                if (mb_strlen($message, 'UTF-8') > 40) $title .= '...';
-                $stmt = $pdo->prepare("UPDATE ai_conversations SET title = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$title, $conversationId]);
-            }
-        } catch (Exception $e) {
-            error_log('[AI_GEMINI] Error saving off-topic msg: ' . $e->getMessage());
-        }
-    } else {
-        $_SESSION['ai_history'][] = ['role' => 'user', 'text' => $message];
-        $_SESSION['ai_history'][] = ['role' => 'model', 'text' => $reply];
-        if (count($_SESSION['ai_history']) > 40) {
-            $_SESSION['ai_history'] = array_slice($_SESSION['ai_history'], -40);
-        }
-    }
-    
-    $response = [
-        'success'       => true,
-        'reply'         => $reply,
-        'source'        => $source,
-        'history_count' => $userId ? (count($history) / 2) + 1 : count($_SESSION['ai_history']) / 2,
-    ];
-    
-    echo json_encode($response, JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
 // Detect student search intent BEFORE calling AI
 $studentSearch = detectStudentSearchIntent($message);
 
@@ -1361,8 +1430,14 @@ if ($result['success']) {
     // Log the error silently in backend
     error_log('[AI_GEMINI] AI call failed. Reason: ' . ($result['error'] ?? 'unknown'));
     
-    // Fall back to rule-based response in Vietnamese
-    $reply = getLocalFallbackResponse($message, $userRole);
+    // Fall back to rule-based response in Vietnamese when offline
+    if ($userRole !== 'admin' && isAdminOnlyQuery($message)) {
+        $reply = "⚠️ **Thông báo:** Quyền truy cập bị từ chối. Câu hỏi này liên quan đến chức năng quản trị hệ thống và chỉ dành cho Quản trị viên.";
+    } elseif (!isQueryOnTopic($message)) {
+        $reply = "⚠️ **Thông báo:** Tôi là Trợ lý Y tế AI của hệ thống Kết nối Y tế. Tôi chỉ hỗ trợ giải đáp các câu hỏi liên quan đến lĩnh vực Y tế, chăm sóc sức khỏe và hướng dẫn vận hành hệ thống này. Vui lòng đặt câu hỏi phù hợp với phạm vi hỗ trợ.";
+    } else {
+        $reply = getLocalFallbackResponse($message, $userRole);
+    }
     $source = 'fallback';
 }
 
@@ -1389,9 +1464,12 @@ if ($userId && $conversationId) {
     }
 }
 
-// Nếu user mô tả triệu chứng hoặc tìm sinh viên → truy vấn DB
+// Kiểm tra xem phản hồi có bị chặn/lạc đề bởi AI hoặc Fallback hay không
+$isBlockedResponse = (strpos($reply, '⚠️ **Thông báo:**') !== false);
+
+// Nếu user mô tả triệu chứng hoặc tìm sinh viên → truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
 $studentsData = null;
-if ($userRole === 'patient' && $studentSearch['intent']) {
+if ($userRole === 'patient' && $studentSearch['intent'] && !$isBlockedResponse) {
     $foundData = findMatchingStudents(
         $studentSearch['specialty'],
         $studentSearch['symptom_text'],
@@ -1407,9 +1485,9 @@ if ($userRole === 'patient' && $studentSearch['intent']) {
     }
 }
 
-// Nếu student mô tả kỹ năng hoặc tìm bệnh nhân → truy vấn DB
+// Nếu student mô tả kỹ năng hoặc tìm bệnh nhân → truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
 $recruitmentsData = null;
-if ($userRole === 'student') {
+if ($userRole === 'student' && !$isBlockedResponse) {
     $patientSearch = detectPatientSearchIntent($message);
     if ($patientSearch['intent']) {
         $foundData = findMatchingRecruitments($patientSearch['skills_text'], $userId, 3);
@@ -1420,6 +1498,40 @@ if ($userRole === 'student') {
                 'has_match'       => $foundData['has_match'],
             ];
         }
+    }
+}
+
+// Nếu admin hỏi về duyệt hồ sơ / danh sách chờ -> truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
+$adminData = null;
+if ($userRole === 'admin' && detectAdminActionIntent($message) && !$isBlockedResponse) {
+    try {
+        // Lấy tối đa 3 sinh viên đang chờ xác minh
+        $stmt = $pdo->query("
+            SELECT v.id AS verification_id, u.id AS user_id, u.name, u.school, u.avatar, v.created_at
+            FROM verifications v
+            JOIN users u ON v.user_id = u.id
+            WHERE v.status = 'pending'
+            ORDER BY v.created_at ASC
+            LIMIT 3
+        ");
+        $pendingVerifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Lấy tối đa 3 yêu cầu cấp tài khoản đăng bài đang chờ
+        $stmt = $pdo->query("
+            SELECT r.id AS request_id, r.name, r.email, r.created_at
+            FROM account_requests r
+            WHERE r.status = 'pending'
+            ORDER BY r.created_at ASC
+            LIMIT 3
+        ");
+        $pendingRequests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        $adminData = [
+            'pending_verifications' => $pendingVerifications,
+            'pending_requests' => $pendingRequests
+        ];
+    } catch (Exception $e) {
+        error_log('[AI_GEMINI] Admin query actions error: ' . $e->getMessage());
     }
 }
 
@@ -1435,6 +1547,9 @@ if ($studentsData !== null) {
 }
 if ($recruitmentsData !== null) {
     $response['recruitments'] = $recruitmentsData;
+}
+if ($adminData !== null) {
+    $response['admin_data'] = $adminData;
 }
 
 echo json_encode($response, JSON_UNESCAPED_UNICODE);

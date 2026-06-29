@@ -631,9 +631,15 @@ if (!$isEmbed) {
                     </div>
 
                     <div class="pr-submit-section">
-                        <a href="dashboard_student.php" class="btn-pr-back">
-                            <i class="fas fa-arrow-left"></i> Quay lại
-                        </a>
+                        <?php if ($isEmbed): ?>
+                            <a href="javascript:void(0)" onclick="if (window.parent && typeof window.parent.showSection === 'function') { window.parent.showSection('welcome', 'Bảng điều khiển'); } else { window.top.location.href='dashboard_student.php'; }" class="btn-pr-back">
+                                <i class="fas fa-arrow-left"></i> Quay lại
+                            </a>
+                        <?php else: ?>
+                            <a href="dashboard_student.php" class="btn-pr-back">
+                                <i class="fas fa-arrow-left"></i> Quay lại
+                            </a>
+                        <?php endif; ?>
                         <button type="submit" class="btn-pr-submit">
                             <i class="fas fa-paper-plane"></i> Gửi yêu cầu
                         </button>

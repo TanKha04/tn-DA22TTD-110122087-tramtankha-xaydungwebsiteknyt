@@ -268,7 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $u->execute([$title, $content, $area, $category, $contact, $fullname, $videoPath, $evidenceImagePath, $prescriptionFilePath, $testResultFilePath, $suggestedPrice, $workTime, $jobType, $isUrgent, $id]);
                 
                 if ($isEmbed) {
-                    echo '<!DOCTYPE html><html><head><script>window.top.location.href = "dashboard_patient.php";</script></head><body></body></html>';
+                    echo '<!DOCTYPE html><html><head><script>if (window.parent && typeof window.parent.closeEditPostViewInDashboard === "function") { window.parent.location.reload(); } else { window.top.location.href = "dashboard_patient.php"; }</script></head><body></body></html>';
                     exit;
                 }
                 header('Location: view_post.php?id=' . $id);
@@ -441,7 +441,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $u->execute([$title, $content, $area, $category, $contact, $studentFullname, $studentCode, $studentClass, max(0, $suggestedPrice), $cardImagePath, $evidenceImagePath, $videoPath, $id]);
                 
                 if ($isEmbed) {
-                    echo '<!DOCTYPE html><html><head><script>window.top.location.href = "dashboard_student.php";</script></head><body></body></html>';
+                    echo '<!DOCTYPE html><html><head><script>if (window.parent && typeof window.parent.closeEditPostViewInDashboard === "function") { window.parent.location.reload(); } else { window.top.location.href = "dashboard_student.php"; }</script></head><body></body></html>';
                     exit;
                 }
                 header('Location: view_post.php?id=' . $id);
@@ -925,6 +925,13 @@ endif; ?>
 </style>
 
 <div class="edit-page-container">
+    <!-- Nút Quay lại ở trên cùng -->
+    <div class="mb-3 no-print d-flex" style="padding: 0 1rem; margin-top: 1rem;">
+        <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 fw-semibold vp-btn-back-header" href="javascript:void(0)" onclick="window.parent && typeof window.parent.closeEditPostViewInDashboard === 'function' ? window.parent.closeEditPostViewInDashboard() : window.history.back()" style="border-radius: 12px; padding: 0.5rem 1.25rem; font-size: 0.95rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569; text-decoration: none; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+            <i class="bi bi-arrow-left"></i>
+            Quay lại
+        </a>
+    </div>
     <div class="edit-card">
         <!-- Header -->
         <div class="edit-header">
@@ -1202,7 +1209,7 @@ endif; ?>
                         <i class="bi bi-save-fill"></i> Lưu thay đổi
                     </button>
                     <?php if ($isEmbed): ?>
-                    <a class="btn-cancel" href="javascript:void(0)" onclick="window.top.location.href='dashboard_patient.php'">Hủy</a>
+                    <a class="btn-cancel" href="javascript:void(0)" onclick="window.parent && typeof window.parent.closeEditPostViewInDashboard === 'function' ? window.parent.closeEditPostViewInDashboard() : window.top.location.href='dashboard_patient.php'">Hủy</a>
                     <?php else: ?>
                     <a class="btn-cancel" href="view_post.php?id=<?php echo $id; ?>">Hủy</a>
                     <?php endif; ?>
@@ -1911,6 +1918,13 @@ function appendCategory(cat) {
 </style>
 
 <div class="edit-page-container">
+    <!-- Nút Quay lại ở trên cùng -->
+    <div class="mb-3 no-print d-flex" style="padding: 0 0.5rem; margin-top: 1rem;">
+        <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 fw-semibold vp-btn-back-header" href="javascript:void(0)" onclick="window.parent && typeof window.parent.closeEditPostViewInDashboard === 'function' ? window.parent.closeEditPostViewInDashboard() : window.history.back()" style="border-radius: 12px; padding: 0.5rem 1.25rem; font-size: 0.95rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569; text-decoration: none; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+            <i class="bi bi-arrow-left"></i>
+            Quay lại
+        </a>
+    </div>
     <div class="edit-card">
         <!-- Header -->
         <div class="edit-header">
@@ -2187,7 +2201,7 @@ function appendCategory(cat) {
                         <i class="fas fa-save"></i> Lưu thay đổi
                     </button>
                     <?php if ($isEmbed): ?>
-                    <a class="btn-cancel" href="javascript:void(0)" onclick="window.top.location.href='dashboard_student.php'">Hủy</a>
+                    <a class="btn-cancel" href="javascript:void(0)" onclick="window.parent && typeof window.parent.closeEditPostViewInDashboard === 'function' ? window.parent.closeEditPostViewInDashboard() : window.top.location.href='dashboard_student.php'">Hủy</a>
                     <?php else: ?>
                     <a class="btn-cancel" href="view_post.php?id=<?php echo $id; ?>">Hủy</a>
                     <?php endif; ?>

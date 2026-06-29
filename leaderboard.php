@@ -625,7 +625,7 @@ try {
                 $emoji = $emojis[$i];
                 $avatarUrl = !empty($s['avatar']) ? htmlspecialchars($s['avatar']) : '';
             ?>
-            <div class="lb-podium-card <?php echo $medalClass; ?>" onclick="window.open('view_profile.php?id=<?php echo $s['id']; ?>', '_blank')">
+            <div class="lb-podium-card <?php echo $medalClass; ?>" onclick="viewProfile(<?php echo $s['id']; ?>)">
                 <div class="lb-rank-badge"><?php echo $emoji; ?></div>
                 <div class="lb-podium-avatar">
                     <?php if ($avatarUrl): ?>
@@ -676,7 +676,7 @@ try {
                 $avatarUrl = !empty($s['avatar']) ? htmlspecialchars($s['avatar']) : '';
                 $satClass = $s['satisfaction'] >= 80 ? '' : ($s['satisfaction'] >= 50 ? 'medium' : 'low');
             ?>
-            <div class="lb-list-item" style="animation-delay: <?php echo ($i - 3) * 0.1; ?>s" onclick="window.open('view_profile.php?id=<?php echo $s['id']; ?>', '_blank')">
+            <div class="lb-list-item" style="animation-delay: <?php echo ($i - 3) * 0.1; ?>s" onclick="viewProfile(<?php echo $s['id']; ?>)">
                 <div class="lb-list-rank">#<?php echo $rank; ?></div>
                 <div class="lb-list-avatar">
                     <?php if ($avatarUrl): ?>
@@ -724,6 +724,17 @@ try {
 
     </div>
 </div>
+
+<script>
+function viewProfile(userId) {
+    var profileUrl = 'view_profile.php?id=' + userId;
+    if (window.parent && typeof window.parent.openUserProfileInDashboard === 'function') {
+        window.parent.openUserProfileInDashboard(profileUrl);
+    } else {
+        window.location.href = profileUrl;
+    }
+}
+</script>
 
 <?php
 if (!$isEmbed) {

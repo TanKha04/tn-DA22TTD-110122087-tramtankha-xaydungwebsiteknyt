@@ -283,8 +283,8 @@ body { background:#f1f5f9; margin:0; padding:0; overflow:hidden; }
                 <span>Tin nhắn</span>
             </div>
             <div class="sidebar-nav">
-                <a href="conversations.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="sidebar-link">
-                    <i class="bi bi-arrow-left"></i> Tất cả cuộc trò chuyện
+                <a href="chat.php?user_id=<?php echo $studentId; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="sidebar-link">
+                    <i class="bi bi-arrow-left"></i> Quay lại cuộc trò chuyện
                 </a>
                 <a href="conversations.php?view=friends<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="sidebar-link">
                     <i class="bi bi-people"></i> Danh sách bạn bè

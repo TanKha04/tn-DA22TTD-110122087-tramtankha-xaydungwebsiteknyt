@@ -277,7 +277,7 @@ function startChat(){
   if(!chatStarted){welcomeScreen.style.display='none';messagesArea.style.display='flex';chatStarted=true;}
 }
 
-function addMsg(text,isUser,source,studentsData,recruitmentsData){
+function addMsg(text,isUser,source,studentsData,recruitmentsData,adminData){
   startChat();
   const d=document.createElement('div');
   d.className='msg '+(isUser?'user':'bot');
@@ -296,6 +296,9 @@ function addMsg(text,isUser,source,studentsData,recruitmentsData){
   }
   if(!isUser&&recruitmentsData){
     c.appendChild(renderRecruitmentCards(recruitmentsData));
+  }
+  if(!isUser&&adminData){
+    c.appendChild(renderAdminActionCards(adminData));
   }
   d.appendChild(av);d.appendChild(c);messagesArea.appendChild(d);
   messagesArea.scrollTop=messagesArea.scrollHeight;
@@ -498,6 +501,87 @@ function buildRecruitmentCard(r) {
   return card;
 }
 
+function renderAdminActionCards(ad) {
+  const wrap = document.createElement('div');
+  wrap.className = 'student-cards-wrap';
+  
+  const hasVerifications = ad.pending_verifications && ad.pending_verifications.length > 0;
+  const hasRequests = ad.pending_requests && ad.pending_requests.length > 0;
+  
+  if (!hasVerifications && !hasRequests) {
+    const emptyNote = document.createElement('div');
+    emptyNote.className = 'no-students-note';
+    emptyNote.innerHTML = '✨ Hiện tại hệ thống không có hồ sơ sinh viên hay yêu cầu đăng bài nào đang chờ duyệt!';
+    wrap.appendChild(emptyNote);
+    return wrap;
+  }
+
+  // Khối Duyệt xác thực Thẻ sinh viên
+  if (hasVerifications) {
+    const lbl = document.createElement('div');
+    lbl.className = 'student-cards-label';
+    lbl.innerHTML = '🛡️ Sinh viên chờ duyệt xác minh thẻ';
+    wrap.appendChild(lbl);
+
+    ad.pending_verifications.forEach(function(v) {
+      const card = document.createElement('div');
+      card.className = 'student-card-mini';
+      
+      let avatarHtml = '<div class="student-mini-avatar">🧑‍⚕️</div>';
+      if (v.avatar) {
+        avatarHtml = `<div class="student-mini-avatar"><img src="${escHtml(v.avatar)}" alt=""></div>`;
+      }
+      
+      card.innerHTML = `
+        <div class="student-card-main">
+          ${avatarHtml}
+          <div class="student-mini-info">
+            <div class="student-mini-name">${escHtml(v.name)}</div>
+            <div class="student-mini-school">${escHtml(v.school || 'Trường Y khoa')}</div>
+          </div>
+          <div class="student-mini-actions">
+            <a class="s-btn profile" href="admin_verifications.php?search=${encodeURIComponent(v.name)}" target="_top">
+              <i class="bi bi-shield-check"></i> Xem & Duyệt
+            </a>
+          </div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
+  // Khối Duyệt yêu cầu đăng bài của bệnh nhân
+  if (hasRequests) {
+    const lbl = document.createElement('div');
+    lbl.className = 'student-cards-label';
+    lbl.style.marginTop = '.75rem';
+    lbl.innerHTML = '✉️ Yêu cầu đăng bài chờ duyệt';
+    wrap.appendChild(lbl);
+
+    ad.pending_requests.forEach(function(r) {
+      const card = document.createElement('div');
+      card.className = 'student-card-mini';
+      card.innerHTML = `
+        <div class="student-card-main">
+          <div class="student-mini-avatar">👤</div>
+          <div class="student-mini-info">
+            <div class="student-mini-name">${escHtml(r.name)}</div>
+            <div class="student-mini-school">${escHtml(r.email)}</div>
+          </div>
+          <div class="student-mini-actions">
+            <a class="s-btn msg" href="admin_dashboard.php?panel=user-requests" target="_top">
+              <i class="bi bi-box-arrow-up-right"></i> Xem yêu cầu
+            </a>
+          </div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
+  return wrap;
+}
+
 function escHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 function formatText(t){
@@ -527,7 +611,7 @@ function sendMsg(){
   .then(r=>r.json()).then(d=>{
     hideTyping();
     if(d.success) {
-      addMsg(d.reply,false,d.source,d.students||null,d.recruitments||null);
+      addMsg(d.reply,false,d.source,d.students||null,d.recruitments||null,d.admin_data||null);
       loadSidebarHistory();
     } else {
       addMsg('Xin lỗi, có lỗi xảy ra.',false,'fallback');
@@ -557,7 +641,7 @@ function loadActiveSession(){
     if(d.success && d.history && d.history.length > 0){
       messagesArea.innerHTML = '';
       d.history.forEach(msg => {
-        addMsg(msg.text, msg.role === 'user', msg.source || null, null);
+        addMsg(msg.text, msg.role === 'user', msg.source || null, null, null, null);
       });
     }
   }).catch(err => console.error("Error loading active session: ", err));
@@ -614,7 +698,7 @@ function switchConversation(id){
       messagesArea.innerHTML = '';
       if(d.history && d.history.length > 0){
         d.history.forEach(msg => {
-          addMsg(msg.text, msg.role === 'user', msg.source || null, null);
+          addMsg(msg.text, msg.role === 'user', msg.source || null, null, null, null);
         });
       } else {
         messagesArea.innerHTML = '<div style="text-align:center;padding:2rem;width:100%;color:#64748b;">Bắt đầu cuộc trò chuyện mới! 😊</div>';

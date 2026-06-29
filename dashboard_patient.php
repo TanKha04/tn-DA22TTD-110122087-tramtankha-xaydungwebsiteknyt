@@ -28,11 +28,13 @@ function getDisplayName($name) {
 $displayName = getDisplayName($_SESSION['name'] ?? '');
 
 // Lấy thông tin user bao gồm avatar
-$stmtUser = $pdo->prepare('SELECT avatar, name FROM users WHERE id = ?');
+$stmtUser = $pdo->prepare('SELECT avatar, name, show_phone, show_email FROM users WHERE id = ?');
 $stmtUser->execute([$userId]);
 $userInfo = $stmtUser->fetch();
 $userAvatar = $userInfo['avatar'] ?? null;
 $userName = $userInfo['name'] ?? $_SESSION['name'];
+$showPhoneFlag = (int)($userInfo['show_phone'] ?? 1);
+$showEmailFlag = (int)($userInfo['show_email'] ?? 1);
 
 // check can_post flag to conditionally show create button
 $stmtCan = $pdo->prepare('SELECT can_post FROM users WHERE id = ?');
@@ -414,7 +416,12 @@ function filterApplicants() {
     }
 }
 
-function showSection(sectionId, title) {
+var currentActiveSectionId = 'welcome';
+
+function showSection(sectionId, title, fromSection) {
+    if (sectionId !== 'view-post' && sectionId !== 'edit-post' && sectionId !== 'view-profile') {
+        currentActiveSectionId = sectionId;
+    }
     // Redirect chat to messages
     if (sectionId === 'chat') {
         sectionId = 'messages';
@@ -454,6 +461,10 @@ function showSection(sectionId, title) {
                     if (sectionId === 'qr') {
                         return false;
                     }
+                    // Check if URL has mode=edit
+                    var urlParams = new URLSearchParams(window.location.search);
+                    var isEditMode = urlParams.get('mode') === 'edit';
+
                     var iframeSrc = {
                         'search': 'index.php?type=application&embed=1',
                         'create-post': 'create_recruitment.php?embed=1',
@@ -462,7 +473,7 @@ function showSection(sectionId, title) {
                         'history': 'assignment_history.php?embed=1',
                         'favorites': 'favorites.php?embed=1',
                         'notifications': 'notifications.php?embed=1',
-                        'profile': 'edit_profile.php?embed=1',
+                        'profile': isEditMode ? 'edit_profile.php?embed=1' : 'view_profile.php?id=<?php echo $_SESSION['user_id'] ?? 0; ?>&embed=1',
                         'ratings': 'profile.php?embed=1',
                         'stats': 'profile.php?tab=stats&embed=1',
                         'support': 'account_request.php?embed=1',
@@ -470,8 +481,15 @@ function showSection(sectionId, title) {
                         'leaderboard': 'leaderboard.php?embed=1'
                     };
                     var currentSrc = iframe.getAttribute('src');
-                    if (iframeSrc[sectionId] && (!currentSrc || currentSrc === '')) {
-                        iframe.src = iframeSrc[sectionId];
+                    if (iframeSrc[sectionId]) {
+                        var targetSrc = iframeSrc[sectionId];
+                        if (fromSection) {
+                            var separator = targetSrc.indexOf('?') !== -1 ? '&' : '?';
+                            targetSrc += separator + 'back=' + encodeURIComponent(fromSection);
+                        }
+                        if (!currentSrc || currentSrc === '' || fromSection) {
+                            iframe.src = targetSrc;
+                        }
                     }
                 }
             }
@@ -510,6 +528,61 @@ function openUserProfileInDashboard(profileUrl) {
     }
     showSection('view-profile', 'Xem Hồ sơ');
 }
+
+function closeProfileViewInDashboard() {
+    showSection(currentActiveSectionId, '');
+}
+
+
+function openPostInDashboard(postUrl) {
+    let url = postUrl;
+    if (url.indexOf('embed=1') === -1) {
+        url += (url.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
+    }
+    const iframe = document.getElementById('iframe-view-post');
+    if (iframe) {
+        iframe.src = url;
+    }
+    showSection('view-post', 'Xem bài đăng');
+}
+
+function closePostViewInDashboard() {
+    showSection(currentActiveSectionId, '');
+}
+
+function openEditPostInDashboard(editUrl) {
+    let url = editUrl;
+    if (url.indexOf('embed=1') === -1) {
+        url += (url.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
+    }
+    const iframe = document.getElementById('iframe-edit-post');
+    if (iframe) {
+        iframe.src = url;
+    }
+    showSection('edit-post', 'Chỉnh sửa bài đăng');
+}
+
+function closeEditPostViewInDashboard() {
+    showSection(currentActiveSectionId, '');
+}
+
+// Lắng nghe click toàn trang để chuyển hướng xem bài đăng, sửa bài đăng, và xem hồ sơ qua Iframe trong Dashboard
+document.addEventListener('click', function(e) {
+    const targetLink = e.target.closest('a');
+    if (targetLink && targetLink.getAttribute('href')) {
+        const href = targetLink.getAttribute('href');
+        if (href.startsWith('view_post.php') && targetLink.getAttribute('target') !== '_blank') {
+            e.preventDefault();
+            openPostInDashboard(href);
+        } else if (href.startsWith('edit_post.php') && targetLink.getAttribute('target') !== '_blank') {
+            e.preventDefault();
+            openEditPostInDashboard(href);
+        } else if (href.startsWith('view_profile.php') && targetLink.getAttribute('target') !== '_blank') {
+            e.preventDefault();
+            openUserProfileInDashboard(href);
+        }
+    }
+});
 
 // Hàm lưu cài đặt
 function saveSettings() {
@@ -594,23 +667,14 @@ function confirmDeleteAccount() {
                 <a href="#" class="sidebar-menu-item" data-section="my-posts" onclick="return showSection('my-posts', 'Tin của tôi')">
                     <i class="bi bi-file-earmark-medical-fill"></i>
                     <span>Tin của tôi</span>
-                    <?php if ($postsCount > 0): ?>
-                    <span class="badge bg-success"><?php echo $postsCount; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="history" onclick="return showSection('history', 'Lịch sử nhận việc')">
                     <i class="bi bi-check2-circle"></i>
                     <span>Lịch sử nhận việc</span>
-                    <?php if ($recentAssignCount > 0): ?>
-                    <span class="badge bg-success"><?php echo $recentAssignCount; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="applicants" onclick="return showSection('applicants', 'Danh sách ứng viên')">
                     <i class="bi bi-people-fill"></i>
                     <span>Danh sách ứng viên</span>
-                    <?php if ($applicantsCount > 0): ?>
-                    <span class="badge bg-info"><?php echo $applicantsCount; ?></span>
-                    <?php endif; ?>
                 </a>
             </div>
             
@@ -620,9 +684,6 @@ function confirmDeleteAccount() {
                 <a href="#" class="sidebar-menu-item" data-section="favorites" onclick="return showSection('favorites', 'Danh sách yêu thích')">
                     <i class="bi bi-heart-fill"></i>
                     <span>Yêu thích</span>
-                    <?php if (count($favoritePosts) > 0): ?>
-                    <span class="badge bg-danger"><?php echo count($favoritePosts); ?></span>
-                    <?php endif; ?>
                 </a>
             </div>
             
@@ -668,16 +729,10 @@ function confirmDeleteAccount() {
                 <a href="#" class="sidebar-menu-item" data-section="ratings" onclick="return showSection('ratings', 'Đánh giá')">
                     <i class="bi bi-star-fill"></i>
                     <span>Đánh giá của tôi</span>
-                    <?php if ($ratingTotal > 0): ?>
-                    <span class="badge bg-warning text-dark"><?php echo $ratingTotal; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="stats" onclick="return showSection('stats', 'Lượt liên hệ')">
                     <i class="bi bi-graph-up-arrow"></i>
                     <span>Lượt liên hệ</span>
-                    <?php if ($applicationsCount > 0): ?>
-                    <span class="badge bg-info"><?php echo $applicationsCount; ?></span>
-                    <?php endif; ?>
                 </a>
                 <a href="#" class="sidebar-menu-item" data-section="leaderboard" onclick="return showSection('leaderboard', 'Xếp hạng sinh viên')">
                     <i class="bi bi-trophy"></i>
@@ -835,7 +890,7 @@ function confirmDeleteAccount() {
                     <div class="col-lg-6 col-xl-3">
                         <div class="feature-card feature-card-1">
                             <div class="feature-card-image">
-                                <img src="Ảnh Giao diện/Sinh Viên Y Khám Bệnh Tại Nhà.jpg" alt="Tuyển sinh viên y">
+                                <img src="images/sinh_vien_y_kham_benh_tai_nha.jpg" alt="Tuyển sinh viên y">
                                 <div class="feature-card-overlay"></div>
                             </div>
                             <div class="feature-card-content">
@@ -844,9 +899,6 @@ function confirmDeleteAccount() {
                                 </div>
                                 <h5>Đăng tin tuyển dụng</h5>
                                 <p>Tìm kiếm sinh viên y khoa để chăm sóc sức khỏe tại nhà</p>
-                                <a href="#" onclick="showSection('my-posts', 'Tin của tôi')" class="feature-btn">
-                                    Xem tin của tôi <i class="bi bi-arrow-right"></i>
-                                </a>
                             </div>
                             <div class="feature-badge">
                                 <i class="bi bi-star-fill"></i> Phổ biến
@@ -858,7 +910,7 @@ function confirmDeleteAccount() {
                     <div class="col-lg-6 col-xl-3">
                         <div class="feature-card feature-card-2">
                             <div class="feature-card-image">
-                                <img src="Ảnh Giao diện/Ảnh Sinh Viên Y khám bệnh.png" alt="Tìm sinh viên">
+                                <img src="images/anh_sinh_vien_y_kham_benh.png" alt="Tìm sinh viên">
                                 <div class="feature-card-overlay"></div>
                             </div>
                             <div class="feature-card-content">
@@ -867,9 +919,6 @@ function confirmDeleteAccount() {
                                 </div>
                                 <h5>Tìm sinh viên Y</h5>
                                 <p>Duyệt danh sách sinh viên y khoa đang tìm việc</p>
-                                <a href="index.php#listings" class="feature-btn">
-                                    Tìm kiếm ngay <i class="bi bi-arrow-right"></i>
-                                </a>
                             </div>
                             <div class="feature-badge feature-badge-success">
                                 <i class="bi bi-check-circle-fill"></i> Nhanh chóng
@@ -881,7 +930,7 @@ function confirmDeleteAccount() {
                     <div class="col-lg-6 col-xl-3">
                         <div class="feature-card feature-card-3">
                             <div class="feature-card-image">
-                                <img src="Ảnh Giao diện/Sinh Viên Y Khám Bệnh.webp" alt="Lịch sử giao việc">
+                                <img src="images/sinh_vien_y_kham_benh.webp" alt="Lịch sử giao việc">
                                 <div class="feature-card-overlay"></div>
                             </div>
                             <div class="feature-card-content">
@@ -890,9 +939,6 @@ function confirmDeleteAccount() {
                                 </div>
                                 <h5>Lịch sử giao việc</h5>
                                 <p>Theo dõi các sinh viên đã được bạn chọn</p>
-                                <a href="#" onclick="showSection('history', 'Lịch sử nhận việc')" class="feature-btn">
-                                    Xem lịch sử <i class="bi bi-arrow-right"></i>
-                                </a>
                             </div>
                             <div class="feature-badge feature-badge-info">
                                 <i class="bi bi-clock-history"></i> <?php echo $recentAssignCount; ?> việc
@@ -904,7 +950,7 @@ function confirmDeleteAccount() {
                     <div class="col-lg-6 col-xl-3">
                         <div class="feature-card feature-card-4">
                             <div class="feature-card-image">
-                                <img src="Ảnh Giao diện/Ảnh Sinh Viên Y.jpg" alt="Yêu thích">
+                                <img src="images/anh_sinh_vien_y.jpg" alt="Yêu thích">
                                 <div class="feature-card-overlay"></div>
                             </div>
                             <div class="feature-card-content">
@@ -913,9 +959,6 @@ function confirmDeleteAccount() {
                                 </div>
                                 <h5>Danh sách yêu thích</h5>
                                 <p>Xem các tin đã lưu và sinh viên bạn quan tâm</p>
-                                <a href="#" onclick="showSection('favorites', 'Danh sách yêu thích')" class="feature-btn">
-                                    Xem yêu thích <i class="bi bi-arrow-right"></i>
-                                </a>
                             </div>
                             <?php if (count($favoritePosts) > 0): ?>
                             <div class="feature-badge feature-badge-warning">
@@ -1185,6 +1228,21 @@ function confirmDeleteAccount() {
         <!-- Section: Xem Hồ sơ Người dùng (QR quét được) -->
         <div class="dashboard-section" id="section-view-profile" style="display: none;">
             <iframe id="iframe-view-profile" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
+        </div>
+
+        <!-- Section: Tìm kiếm -->
+        <div class="dashboard-section" id="section-search" style="display: none;">
+            <iframe id="iframe-search" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
+        </div>
+        
+        <!-- Section: Xem Chi tiết Bài đăng -->
+        <div class="dashboard-section" id="section-view-post" style="display: none;">
+            <iframe id="iframe-view-post" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
+        </div>
+        
+        <!-- Section: Chỉnh sửa Bài đăng -->
+        <div class="dashboard-section" id="section-edit-post" style="display: none;">
+            <iframe id="iframe-edit-post" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
         </div>
         
         <!-- Section: Tạo tin tuyển dụng -->
@@ -1703,7 +1761,7 @@ function confirmDeleteAccount() {
                             <a href="#" onclick="openDirectChat(<?php echo (int)$applicant['student_id']; ?>); return false;" class="btn-chat-applicant" title="Nhắn tin">
                                 <i class="bi bi-chat-dots-fill"></i>
                             </a>
-                            <a href="view_profile.php?id=<?php echo $applicant['student_id']; ?>" class="btn-view-applicant" title="Xem hồ sơ">
+                            <a href="#" onclick="openUserProfileInDashboard('view_profile.php?id=<?php echo $applicant['student_id']; ?>'); return false;" class="btn-view-applicant" title="Xem hồ sơ">
                                 <i class="bi bi-person"></i>
                             </a>
                         </div>
@@ -2626,7 +2684,7 @@ function confirmDeleteAccount() {
                         </div>
                         <?php endif; ?>
                         <div class="rating-card-footer">
-                            <a href="view_profile.php?id=<?php echo $rv['user_id'] ?? ''; ?>" class="btn-view-profile">
+                            <a href="#" onclick="openUserProfileInDashboard('view_profile.php?id=<?php echo $rv['user_id'] ?? ''; ?>'); return false;" class="btn-view-profile">
                                 <i class="bi bi-person"></i> Xem hồ sơ
                             </a>
                             <a href="#" onclick="openDirectChat(<?php echo (int)($rv['user_id'] ?? 0); ?>); return false;" class="btn-send-message">
@@ -3222,39 +3280,6 @@ function confirmDeleteAccount() {
                 </div>
                 
                 <div class="settings-grid">
-                    <!-- Cài đặt thông báo -->
-                    <div class="settings-card">
-                        <div class="settings-card-header">
-                            <div class="settings-card-icon bg-primary-soft">
-                                <i class="bi bi-bell-fill"></i>
-                            </div>
-                            <div>
-                                <h5>Thông báo</h5>
-                            </div>
-                        </div>
-                        <p class="settings-card-desc">Tùy chỉnh cách bạn nhận thông báo từ hệ thống</p>
-                        <div class="settings-form">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyEmail" checked>
-                                <label class="form-check-label" for="notifyEmail">
-                                    <i class="bi bi-envelope me-2"></i>Nhận thông báo qua email
-                                </label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyMessage" checked>
-                                <label class="form-check-label" for="notifyMessage">
-                                    <i class="bi bi-chat-dots me-2"></i>Thông báo tin nhắn mới
-                                </label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifyApplication" checked>
-                                <label class="form-check-label" for="notifyApplication">
-                                    <i class="bi bi-person-check me-2"></i>Thông báo ứng tuyển mới
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    
                     <!-- Quyền riêng tư -->
                     <div class="settings-card">
                         <div class="settings-card-header">
@@ -3265,24 +3290,16 @@ function confirmDeleteAccount() {
                                 <h5>Quyền riêng tư</h5>
                             </div>
                         </div>
-                        <p class="settings-card-desc">Kiểm soát ai có thể xem thông tin cá nhân của bạn</p>
+                        <p class="settings-card-desc">Kiểm soát hiển thị thông tin cá nhân của bạn</p>
                         <div class="settings-form">
-                            <div class="mb-3">
-                                <label class="form-label"><i class="bi bi-eye me-2"></i>Ai có thể xem hồ sơ</label>
-                                <select class="form-select" id="profileVisibility">
-                                    <option value="public">🌐 Tất cả mọi người</option>
-                                    <option value="registered">👥 Chỉ người đã đăng ký</option>
-                                    <option value="verified">✅ Chỉ tài khoản đã xác minh</option>
-                                </select>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showPhone" checked>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="showPhone" <?php echo $showPhoneFlag ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="showPhone">
                                     <i class="bi bi-telephone me-2"></i>Hiển thị số điện thoại
                                 </label>
                             </div>
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showEmail">
+                                <input class="form-check-input" type="checkbox" id="showEmail" <?php echo $showEmailFlag ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="showEmail">
                                     <i class="bi bi-at me-2"></i>Hiển thị địa chỉ email
                                 </label>
@@ -3302,15 +3319,9 @@ function confirmDeleteAccount() {
                         </div>
                         <p class="settings-card-desc">Bảo vệ tài khoản của bạn với các tùy chọn bảo mật</p>
                         <div class="settings-form">
-                            <a href="forgot_password.php" class="btn btn-outline-primary w-100 mb-3">
+                            <a href="forgot_password.php" class="btn btn-outline-primary w-100">
                                 <i class="bi bi-key me-2"></i>Đổi mật khẩu
                             </a>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="twoFactor">
-                                <label class="form-check-label" for="twoFactor">
-                                    <i class="bi bi-phone me-2"></i>Bật xác thực 2 bước (2FA)
-                                </label>
-                            </div>
                         </div>
                     </div>
                     
@@ -3424,7 +3435,7 @@ function confirmDeleteAccount() {
         }
         .settings-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 1.25rem;
         }
         @media (max-width: 1200px) {
@@ -7515,6 +7526,9 @@ function closeSidebar() {
 
 // Show section function
 function showSection(sectionId, title) {
+    if (sectionId !== 'view-post' && sectionId !== 'edit-post' && sectionId !== 'view-profile') {
+        currentActiveSectionId = sectionId;
+    }
     // Ẩn tất cả sections
     document.querySelectorAll('.dashboard-section, .dashboard-welcome-section').forEach(function(el) {
         el.style.display = 'none';
@@ -7562,20 +7576,28 @@ function showSection(sectionId, title) {
                     iframe.src = iframeSrc[sectionId];
                 }
             }
-            
             // Khi mở section, ẩn badge tương ứng
             if (sectionId === 'messages') {
                 markMessagesAsRead();
             } else if (sectionId === 'favorites') {
-                hideBadge('favorites');
+                hideBadge('favorites', <?php echo count($favoritePosts); ?>);
             } else if (sectionId === 'ratings') {
-                hideBadge('ratings');
+                hideBadge('ratings', <?php echo (int)$ratingTotal; ?>);
             } else if (sectionId === 'my-posts') {
-                hideBadge('my-posts');
+                hideBadge('my-posts', <?php echo (int)$postsCount; ?>);
             } else if (sectionId === 'history') {
-                hideBadge('history');
+                hideBadge('history', <?php echo (int)$recentAssignCount; ?>);
             } else if (sectionId === 'stats') {
-                hideBadge('stats');
+                hideBadge('stats', <?php echo (int)$applicationsCount; ?>);
+            } else if (sectionId === 'applicants') {
+                hideBadge('applicants', <?php echo (int)$applicantsCount; ?>);
+            } else if (sectionId === 'notifications') {
+                hideBadge('notifications', <?php echo (int)$unreadNotifyCount; ?>);
+                fetch('notifications.php?embed=1', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'mark_all_read=1'
+                }).catch(function() {});
             }
         }
     }
@@ -7600,10 +7622,13 @@ function showSection(sectionId, title) {
 }
 
 // Ẩn badge của một section
-function hideBadge(sectionId) {
+function hideBadge(sectionId, count) {
     var badge = document.querySelector('.sidebar-menu-item[data-section="' + sectionId + '"] .badge');
     if (badge) {
         badge.style.display = 'none';
+    }
+    if (count !== undefined) {
+        localStorage.setItem('viewed_count_' + sectionId, count);
     }
 }
 
@@ -7613,11 +7638,36 @@ function markMessagesAsRead() {
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            hideBadge('messages');
+            hideBadge('messages', data.updated ? 0 : undefined);
         }
     })
     .catch(function() {});
 }
+
+// Khôi phục trạng thái ẩn badge khi tải trang
+document.addEventListener('DOMContentLoaded', function() {
+    var badgeData = {
+        'my-posts': <?php echo (int)$postsCount; ?>,
+        'history': <?php echo (int)$recentAssignCount; ?>,
+        'applicants': <?php echo (int)$applicantsCount; ?>,
+        'favorites': <?php echo count($favoritePosts); ?>,
+        'notifications': <?php echo (int)$unreadNotifyCount; ?>,
+        'ratings': <?php echo (int)$ratingTotal; ?>,
+        'stats': <?php echo (int)$applicationsCount; ?>
+    };
+    
+    Object.keys(badgeData).forEach(function(sectionId) {
+        var currentCount = badgeData[sectionId];
+        var viewedCount = localStorage.getItem('viewed_count_' + sectionId);
+        
+        if (viewedCount !== null && currentCount <= parseInt(viewedCount, 10)) {
+            var badge = document.querySelector('.sidebar-menu-item[data-section="' + sectionId + '"] .badge');
+            if (badge) {
+                badge.style.display = 'none';
+            }
+        }
+    });
+});
 
 // Settings form handlers
 document.addEventListener('DOMContentLoaded', function() {
@@ -7679,8 +7729,7 @@ document.addEventListener('DOMContentLoaded', function() {
         privacyBtn.addEventListener('click', function() {
             var settings = {
                 show_phone: document.getElementById('showPhone')?.checked ? 1 : 0,
-                show_email: document.getElementById('showEmail')?.checked ? 1 : 0,
-                allow_messages: document.getElementById('allowMessages')?.checked ? 1 : 0
+                show_email: document.getElementById('showEmail')?.checked ? 1 : 0
             };
             
             fetch('api/update_privacy.php', {
@@ -8224,10 +8273,11 @@ function escapeHtml(text) {
 }
 
 function openDirectChat(userId) {
+    var previousSection = currentActiveSectionId;
     showSection('notifications', 'Tin Nhắn');
     var iframe = document.getElementById('iframe-notifications');
     if (iframe) {
-        iframe.src = 'chat.php?user_id=' + userId + '&embed=1';
+        iframe.src = 'chat.php?user_id=' + userId + '&embed=1&back=' + previousSection;
     }
 }
 

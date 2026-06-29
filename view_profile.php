@@ -4,6 +4,21 @@ require_once 'config.php';
 // Check if embed mode
 $isEmbed = isset($_GET['embed']) && $_GET['embed'] == '1';
 
+$numPendingVerifications = 0;
+$numAccountRequests = 0;
+if (is_admin_user()) {
+    try {
+        $numPendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $numPendingVerifications = 0;
+    }
+    try {
+        $numAccountRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $numAccountRequests = 0;
+    }
+}
+
 $success = '';
 $error = '';
 
@@ -32,6 +47,161 @@ if (!$isEmbed) {
     echo '<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">';
     echo '</head><body>';
 }
+?>
+
+<?php if (is_admin_user() && !$isEmbed): ?>
+<link rel="stylesheet" href="assets/css/dashboard-sidebar.css?v=<?php echo time(); ?>">
+<style>
+  /* Match student/patient dashboard layout */
+  .premium-navbar { display: none !important; }
+  body { padding-top: 0 !important; margin: 0 !important; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .dashboard-container,
+  .container-wide {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .dashboard-layout {
+    min-height: 100vh !important;
+    margin: 0 !important;
+  }
+  .dashboard-main {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  body > .dashboard-layout {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  .container.py-4 { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  footer, .footer, .bg-light.text-muted { display: none !important; }
+</style>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="dashboard-sidebar">
+    <div class="sidebar-header">
+      <a href="index.php" class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+          <img src="ảnh/logo web.jpg" alt="Logo Kết nối Y tế" class="sidebar-logo-img">
+        </div>
+        <span>Kết nối Y tế</span>
+      </a>
+    </div>
+
+    <nav class="sidebar-menu">
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng quan</div>
+        <a href="admin_dashboard.php" class="sidebar-menu-item" data-section="welcome">
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>Bảng điều khiển</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng hợp</div>
+        <a href="admin_dashboard.php?panel=approvals" class="sidebar-menu-item" data-panel="approvals">
+          <i class="bi bi-clock-history"></i>
+          <span>Lịch sử xét duyệt</span>
+        </a>
+        <a href="admin_dashboard.php?panel=verify-requests" class="sidebar-menu-item" data-panel="verify-requests">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Yêu cầu xác thực</span>
+          <?php if ($numPendingVerifications > 0): ?>
+            <span class="badge bg-success"><?php echo $numPendingVerifications; ?></span>
+          <?php endif; ?>
+        </a>
+        <a href="admin_dashboard.php?panel=new-users" class="sidebar-menu-item" data-panel="new-users">
+          <i class="bi bi-person-lines-fill"></i>
+          <span>Người dùng mới</span>
+        </a>
+        <a href="admin_dashboard.php?panel=comments" class="sidebar-menu-item" data-panel="comments">
+          <i class="bi bi-chat-square-quote-fill"></i>
+          <span>Kiểm duyệt bình luận</span>
+        </a>
+        <a href="admin_dashboard.php?panel=ratings" class="sidebar-menu-item" data-panel="ratings">
+          <i class="bi bi-stars"></i>
+          <span>Đánh giá</span>
+        </a>
+        <a href="admin_dashboard.php?panel=user-requests" class="sidebar-menu-item" data-panel="user-requests">
+          <i class="bi bi-envelope-paper-fill"></i>
+          <span>Yêu cầu người dùng</span>
+          <?php if ($numAccountRequests > 0): ?>
+            <span class="badge bg-danger"><?php echo $numAccountRequests; ?></span>
+          <?php endif; ?>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Trang quản trị</div>
+        <a href="admin_users.php" class="sidebar-menu-item" data-section="users">
+          <i class="bi bi-people-gear"></i>
+          <span>Người dùng</span>
+        </a>
+        <a href="admin_verifications.php" class="sidebar-menu-item" data-section="verifications">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Xác minh</span>
+        </a>
+        <a href="admin_posts.php" class="sidebar-menu-item" data-section="posts">
+          <i class="bi bi-journal-text"></i>
+          <span>Bài viết</span>
+        </a>
+        <a href="admin_favorites.php" class="sidebar-menu-item" data-section="favorites">
+          <i class="bi bi-heart-fill"></i>
+          <span>Yêu thích</span>
+        </a>
+        <a href="admin_reports.php" class="sidebar-menu-item" data-section="reports">
+          <i class="bi bi-bar-chart-fill"></i>
+          <span>Thống kê</span>
+        </a>
+        <a href="admin_send_notification.php" class="sidebar-menu-item" data-section="notifications">
+          <i class="bi bi-megaphone-fill"></i>
+          <span>Thông báo</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tài khoản</div>
+        <a href="ai_assistant.php" class="sidebar-menu-item" style="background:linear-gradient(135deg,rgba(14,165,233,0.1),rgba(139,92,246,0.1));border:1px solid rgba(14,165,233,0.2);border-radius:10px;margin-bottom:4px;">
+            <i class="bi bi-stars" style="color:#0ea5e9;"></i>
+            <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;">Trợ lý AI</span>
+            <span class="badge" style="background:linear-gradient(135deg,#0ea5e9,#7c3aed);font-size:.6rem;padding:2px 6px;border-radius:10px;color:#fff;">MỚI</span>
+        </a>
+        <a href="edit_profile.php" class="sidebar-menu-item" data-section="profile">
+          <i class="bi bi-person-badge-fill"></i>
+          <span>Hồ sơ</span>
+        </a>
+        <a href="logout.php" class="sidebar-menu-item" style="color: #f87171;">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Đăng xuất</span>
+        </a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Overlay for mobile -->
+  <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Main content -->
+  <main class="dashboard-main">
+    <div class="dashboard-topbar">
+      <div class="d-flex align-items-center">
+        <button class="mobile-menu-btn me-2" onclick="toggleSidebar()">
+          <i class="bi bi-list"></i>
+        </button>
+        <h1 class="topbar-title" id="page-title">Hồ sơ người dùng</h1>
+      </div>
+      <div class="topbar-breadcrumb">
+        <a href="index.php"><i class="bi bi-house"></i> Trang chủ</a>
+        <span>/</span>
+        <span id="breadcrumb-current">Quản trị viên</span>
+      </div>
+    </div>
+    <div class="dashboard-content" style="padding: 1.5rem;">
+<?php endif; ?>
+<?php
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     echo "<div class='alert alert-danger m-3'>ID người dùng không hợp lệ.</div>";
@@ -43,16 +213,30 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     exit;
 }
 
+// Bảo đảm cột show_phone và show_email tồn tại
+try {
+    foreach (['show_phone', 'show_email'] as $col) {
+        $check = $pdo->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = ?");
+        $check->execute([$col]);
+        if ((int)$check->fetchColumn() === 0) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN $col TINYINT(1) DEFAULT 1");
+        }
+    }
+} catch (Exception $e) {}
+
 $profile_user_id = (int)$_GET['id'];
-$stmt_user = $pdo->prepare("SELECT id, COALESCE(name, email, 'Người dùng') AS name, email, role, bio, location, phone, created_at, avatar, verified, last_activity, is_admin, school, class_code, student_id FROM users WHERE id = ?");
+$stmt_user = $pdo->prepare("SELECT id, COALESCE(name, email, 'Người dùng') AS name, email, role, bio, location, phone, show_phone, show_email, created_at, avatar, verified, last_activity, is_admin, school, class_code, student_id FROM users WHERE id = ?");
 $stmt_user->execute([$profile_user_id]);
 $user = $stmt_user->fetch(PDO::FETCH_ASSOC);
+$isOwnProfile = is_logged_in() && isset($_SESSION['user_id']) && (int)$profile_user_id === (int)$_SESSION['user_id'];
 if ($user) {
     // Normalize: đảm bảo name không bao giờ null
     $user['name'] = $user['name'] ?? $user['email'] ?? 'Người dùng';
     $user['bio'] = $user['bio'] ?? '';
     $user['location'] = $user['location'] ?? '';
     $user['phone'] = $user['phone'] ?? '';
+    $user['show_phone'] = (int)($user['show_phone'] ?? 1);
+    $user['show_email'] = (int)($user['show_email'] ?? 1);
 }
 
 $school = '';
@@ -85,6 +269,48 @@ if (!$user) {
         require_once 'footer.php';
     }
     exit;
+}
+
+// Lấy thông tin xác minh và số bệnh nhân đã chăm sóc của sinh viên
+$verificationDocs = null;
+$patientsServedCount = 0;
+if ($user['role'] === 'student') {
+    try {
+        // Lấy từ bảng verifications
+        $vStmt = $pdo->prepare('SELECT document_card, document_internship, status, created_at FROM verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1');
+        $vStmt->execute([$profile_user_id]);
+        $vDocs = $vStmt->fetch(PDO::FETCH_ASSOC);
+
+        // Lấy từ bảng posting_requests
+        $pReqStmt = $pdo->prepare('SELECT document_card, document_internship, status, created_at FROM posting_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1');
+        $pReqStmt->execute([$profile_user_id]);
+        $pReq = $pReqStmt->fetch(PDO::FETCH_ASSOC);
+
+        // So sánh thời gian để lấy bản ghi mới nhất
+        if ($vDocs && $pReq) {
+            $vTime = !empty($vDocs['created_at']) ? strtotime($vDocs['created_at']) : 0;
+            $pTime = !empty($pReq['created_at']) ? strtotime($pReq['created_at']) : 0;
+            if ($pTime > $vTime) {
+                $verificationDocs = $pReq;
+            } else {
+                $verificationDocs = $vDocs;
+            }
+        } elseif ($vDocs) {
+            $verificationDocs = $vDocs;
+        } elseif ($pReq) {
+            $verificationDocs = $pReq;
+        }
+    } catch (Throwable $e) {
+        error_log('Fetch profile verifications failed: ' . $e->getMessage());
+    }
+
+    try {
+        $pStmt = $pdo->prepare('SELECT COUNT(DISTINCT patient_id) FROM appointments WHERE student_id = ? AND status IN ("confirmed", "completed")');
+        $pStmt->execute([$profile_user_id]);
+        $patientsServedCount = (int)$pStmt->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('Fetch patients served count failed: ' . $e->getMessage());
+    }
 }
 
 $stmtR = $pdo->prepare('SELECT AVG(rating) AS avg_score, COUNT(*) AS cnt FROM ratings WHERE rated_user_id = ?');
@@ -185,6 +411,7 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
 .profile-container { max-width: 100% !important; margin: 0 !important; position: relative !important; }
 .profile-card { border-radius: 0 !important; box-shadow: none !important; }
 .profile-back { position: absolute !important; top: 15px !important; left: 15px !important; z-index: 10 !important; margin: 0 !important; }
+.in-profile-tab .profile-back { display: none !important; }
 <?php endif; ?>
 .profile-container { max-width: 900px; margin: 0 auto; position: relative; z-index: 1; }
 .profile-back { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.25rem; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; color: #fff; text-decoration: none; font-weight: 600; transition: all 0.3s ease; margin-bottom: 1.5rem; }
@@ -249,6 +476,48 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
 .profile-alert.success { background: linear-gradient(135deg, #d1fae5, #a7f3d0); color: #065f46; }
 .profile-alert.error { background: linear-gradient(135deg, #fee2e2, #fecaca); color: #991b1b; }
 .profile-alert.info { background: linear-gradient(135deg, #dbeafe, #bfdbfe); color: #1e40af; }
+
+.credentials-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 1rem; }
+.credential-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.credential-label { font-size: 0.9rem; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 0.5rem; }
+.credential-img-wrapper { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1; cursor: pointer; aspect-ratio: 4/3; background: #f1f5f9; display: flex; align-items: center; justify-content: center; }
+.credential-img-wrapper img { width: 100%; height: 100%; object-fit: contain; transition: transform 0.3s ease; }
+.credential-img-wrapper:hover img { transform: scale(1.05); }
+.credential-img-wrapper .img-overlay { position: absolute; inset: 0; background: rgba(15, 118, 110, 0.4); display: flex; align-items: center; justify-content: center; gap: 0.5rem; color: #fff; font-weight: 600; font-size: 0.9rem; opacity: 0; transition: opacity 0.3s ease; backdrop-filter: blur(2px); }
+.credential-img-wrapper:hover .img-overlay { opacity: 1; }
+
+.credential-lightbox { display: none; position: fixed; z-index: 9999; inset: 0; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s ease; }
+.credential-lightbox.show { display: flex; opacity: 1; }
+.lightbox-content { max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.3s ease; }
+.credential-lightbox.show .lightbox-content { transform: scale(1); }
+.lightbox-close { position: absolute; top: 20px; right: 30px; color: #fff; font-size: 40px; font-weight: bold; cursor: pointer; transition: color 0.2s; }
+.lightbox-close:hover { color: #cbd5e1; }
+.lightbox-download-btn {
+    position: absolute;
+    top: 25px;
+    right: 90px;
+    color: #fff;
+    background: #0ea5e9;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+.lightbox-download-btn:hover {
+    background: #0284c7;
+    transform: translateY(-1px);
+    color: #fff;
+}
+
+
 @media (max-width: 767px) {
     .profile-page { padding: 1rem; }
     .profile-stats { grid-template-columns: 1fr; }
@@ -257,6 +526,12 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
     .profile-name { font-size: 1.5rem; }
 }
 </style>
+
+<script>
+if (window.frameElement && window.frameElement.id === 'iframe-profile') {
+    document.documentElement.classList.add('in-profile-tab');
+}
+</script>
 
 <div class="profile-page">
     <div class="profile-container">
@@ -347,6 +622,54 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
                                 <div class="profile-info-value"><?php echo htmlspecialchars($classCode); ?></div>
                             </div>
                         </div>
+                        <div class="profile-info-item">
+                            <div class="profile-info-icon"><i class="fa-solid fa-user-injured"></i></div>
+                            <div class="profile-info-content">
+                                <div class="profile-info-label">Số bệnh nhân đã chăm sóc</div>
+                                <div class="profile-info-value"><?php echo $patientsServedCount; ?> bệnh nhân</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($user['role'] === 'student' && $verificationDocs): ?>
+                <!-- Verification Documents -->
+                <div class="profile-section">
+                    <div class="profile-section-title">
+                        <i class="fa-solid fa-certificate"></i> Hồ sơ năng lực &amp; Chứng chỉ y khoa
+                        <?php if (isset($verificationDocs['status'])): ?>
+                            <span class="badge <?php 
+                                echo $verificationDocs['status'] === 'approved' ? 'bg-success' : 
+                                    ($verificationDocs['status'] === 'pending' ? 'bg-warning text-dark' : 'bg-danger'); 
+                            ?> ms-2" style="font-size: 0.8rem; font-weight: bold; border-radius: 6px;">
+                                <?php 
+                                echo $verificationDocs['status'] === 'approved' ? 'Đã xác thực chính thức' : 
+                                    ($verificationDocs['status'] === 'pending' ? 'Đang chờ Admin phê duyệt' : 'Chưa được phê duyệt'); 
+                                ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="credentials-grid">
+                        <?php if (!empty($verificationDocs['document_card'])): ?>
+                        <div class="credential-item">
+                            <div class="credential-label"><i class="fa-solid fa-id-card"></i> Ảnh thẻ sinh viên</div>
+                            <div class="credential-img-wrapper" onclick="openLightbox('<?php echo htmlspecialchars(public_url_for($verificationDocs['document_card'])); ?>')">
+                                <img src="<?php echo htmlspecialchars(public_url_for($verificationDocs['document_card'])); ?>" alt="Ảnh thẻ sinh viên">
+                                <div class="img-overlay"><i class="fa-solid fa-magnifying-glass-plus"></i> Xem ảnh lớn</div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($verificationDocs['document_internship'])): ?>
+                        <div class="credential-item">
+                            <div class="credential-label"><i class="fa-solid fa-file-signature"></i> Chứng chỉ / Giấy xác nhận thực tập</div>
+                            <div class="credential-img-wrapper" onclick="openLightbox('<?php echo htmlspecialchars(public_url_for($verificationDocs['document_internship'])); ?>')">
+                                <img src="<?php echo htmlspecialchars(public_url_for($verificationDocs['document_internship'])); ?>" alt="Chứng chỉ / Giấy thực tập">
+                                <div class="img-overlay"><i class="fa-solid fa-magnifying-glass-plus"></i> Xem ảnh lớn</div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -355,6 +678,11 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
                 <div class="profile-section">
                     <div class="profile-section-title"><i class="bi bi-person-lines-fill"></i> Thông tin liên hệ</div>
                     <div class="profile-info-grid">
+                        <?php 
+                        $canSeePhone = !empty($user['phone']) && (($user['show_phone'] ?? 1) == 1 || is_admin_user() || $user['id'] == ($_SESSION['user_id'] ?? 0));
+                        $canSeeEmail = !empty($user['email']) && (($user['show_email'] ?? 1) == 1 || is_admin_user() || $user['id'] == ($_SESSION['user_id'] ?? 0));
+                        ?>
+                        <?php if ($canSeeEmail): ?>
                         <div class="profile-info-item">
                             <div class="profile-info-icon"><i class="bi bi-envelope-fill"></i></div>
                             <div class="profile-info-content">
@@ -362,7 +690,8 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
                                 <div class="profile-info-value"><?php echo htmlspecialchars($user['email']); ?></div>
                             </div>
                         </div>
-                        <?php if (!empty($user['phone'])): ?>
+                        <?php endif; ?>
+                        <?php if ($canSeePhone): ?>
                         <div class="profile-info-item">
                             <div class="profile-info-icon"><i class="bi bi-telephone-fill"></i></div>
                             <div class="profile-info-content">
@@ -447,7 +776,7 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
 
                 <!-- Actions -->
                 <div class="profile-actions" id="profile-actions">
-                    <?php if (is_logged_in() && $_SESSION['user_id'] != $user['id']): ?>
+                    <?php if (is_logged_in() && $_SESSION['user_id'] != $user['id'] && !is_admin_user()): ?>
                         <!-- Friend Button -->
                         <?php if ($friendshipStatus === 'accepted'): ?>
                             <button class="profile-btn success" id="friend-btn" onclick="friendAction('unfriend')">
@@ -471,7 +800,7 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
                             </button>
                         <?php endif; ?>
                         
-                        <a href="chat.php?with=<?php echo $user['id']; ?>" class="profile-btn primary">
+                        <a href="chat.php?with=<?php echo $user['id']; ?>" onclick="if(window.parent && typeof window.parent.openDirectChat === 'function') { window.parent.openDirectChat(<?php echo $user['id']; ?>); return false; }" class="profile-btn primary">
                             <i class="bi bi-chat-dots-fill"></i> Nhắn tin
                         </a>
                         <a href="video_call.php?with=<?php echo $user['id']; ?>" class="profile-btn call">
@@ -482,6 +811,21 @@ if (is_logged_in() && $_SESSION['user_id'] != $profile_user_id) {
                                 <i class="bi bi-star-fill"></i> Đánh giá
                             </button>
                         <?php endif; ?>
+                    <?php endif; ?>
+                    
+                    <?php if (is_logged_in() && $_SESSION['user_id'] == $user['id']): ?>
+                        <?php
+                        if ($isEmbed) {
+                            $editUrl = "edit_profile.php?embed=1";
+                        } else {
+                            $editUrl = ($_SESSION['role'] ?? 'patient') === 'student' 
+                                ? "dashboard_student.php?section=profile&title=" . urlencode("Hồ sơ cá nhân")
+                                : "dashboard_patient.php?section=profile&title=" . urlencode("Hồ sơ cá nhân");
+                        }
+                        ?>
+                        <a href="<?php echo htmlspecialchars($editUrl); ?>" class="profile-btn primary">
+                            <i class="bi bi-pencil-fill"></i> Chỉnh sửa hồ sơ
+                        </a>
                     <?php endif; ?>
                     
                     <?php if (is_admin_user()): ?>
@@ -741,10 +1085,21 @@ function updateFriendButton(status) {
 <script>
 function handleProfileBack(e) {
     e.preventDefault();
+    // Nếu đang chạy trong Iframe Xem Hồ sơ của Dashboard
+    if (window.parent && typeof window.parent.closeProfileViewInDashboard === 'function' && window.frameElement && window.frameElement.id === 'iframe-view-profile') {
+        window.parent.closeProfileViewInDashboard();
+        return;
+    }
+    
+    // Nếu chạy trong các iframe khác (như danh sách bạn bè, lịch sử) và có lịch sử đi trước
     if (window.history.length > 1 && document.referrer && document.referrer !== "" && document.referrer.indexOf(window.location.host) !== -1) {
         window.history.back();
     } else if (window.parent && typeof window.parent.showSection === 'function') {
-        window.parent.showSection('welcome', 'Bảng điều khiển');
+        if (window.parent.currentActiveSectionId) {
+            window.parent.showSection(window.parent.currentActiveSectionId, '');
+        } else {
+            window.parent.showSection('welcome', 'Bảng điều khiển');
+        }
     } else {
         if (window.opener || window.history.length <= 1) {
             window.close();
@@ -779,12 +1134,78 @@ function copyPhone() {
         }, 2000);
     });
 }
+
+function openLightbox(imgUrl) {
+    const lightbox = document.getElementById('credentialLightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const downloadBtn = document.getElementById('lightboxDownloadBtn');
+    if (lightbox && lightboxImg) {
+        lightboxImg.src = imgUrl;
+        if (downloadBtn) {
+            downloadBtn.href = imgUrl;
+            const filename = imgUrl.substring(imgUrl.lastIndexOf('/') + 1);
+            downloadBtn.setAttribute('download', filename);
+        }
+        lightbox.classList.add('show');
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeLightbox() {
+    const lightbox = document.getElementById('credentialLightbox');
+    if (lightbox) {
+        lightbox.classList.remove('show');
+        document.body.style.overflow = '';
+    }
+}
+
+// Clean up parent URL's 'mode' parameter if embedded to prevent lingering edit state
+if (window.parent && window.parent.history && typeof window.parent.history.replaceState === 'function') {
+    try {
+        const parentUrl = new URL(window.parent.location.href);
+        if (parentUrl.searchParams.has('mode')) {
+            parentUrl.searchParams.delete('mode');
+            window.parent.history.replaceState({}, '', parentUrl.toString());
+        }
+    } catch (e) {
+        console.error('Failed to update parent URL:', e);
+    }
+}
 </script>
+
+<!-- Lightbox Modal for Credentials -->
+<div id="credentialLightbox" class="credential-lightbox" onclick="closeLightbox()">
+    <a id="lightboxDownloadBtn" href="" download class="lightbox-download-btn" onclick="event.stopPropagation();">
+        <i class="bi bi-download"></i> Tải ảnh về
+    </a>
+    <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+    <img class="lightbox-content" id="lightboxImg" alt="" onclick="event.stopPropagation();">
+</div>
 
 <?php if ($isEmbed): ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
 <?php else: ?>
-<?php require_once 'footer.php'; ?>
+  <?php if (is_admin_user()): ?>
+      </div>
+    </main>
+  </div>
+  <script>
+    function toggleSidebar() {
+      var sidebar = document.querySelector('.dashboard-sidebar');
+      var overlay = document.querySelector('.sidebar-overlay');
+      if (sidebar) sidebar.classList.toggle('show');
+      if (overlay) overlay.classList.toggle('show');
+    }
+
+    function closeSidebar() {
+      var sidebar = document.querySelector('.dashboard-sidebar');
+      var overlay = document.querySelector('.sidebar-overlay');
+      if (sidebar) sidebar.classList.remove('show');
+      if (overlay) overlay.classList.remove('show');
+    }
+  </script>
+  <?php endif; ?>
+  <?php require_once 'footer.php'; ?>
 <?php endif; ?>

@@ -2,6 +2,12 @@
 require_once 'config.php';
 require_login();
 
+if (is_admin_user()) {
+    $post_id = isset($_POST['post_id']) ? (int)$_POST['post_id'] : 0;
+    header('Location: view_post.php?id=' . $post_id . '&error=admin_cannot_comment');
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     die('Invalid request method.');
 }

@@ -29,8 +29,15 @@ if (!$isEmbed) {
     echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">';
     echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">';
     echo '<link rel="stylesheet" href="assets/css/style.css">';
-    echo '<style>body{background:#f1f5f9;margin:0;padding:1rem;}.hero-section,.site-footer{display:none !important;}</style>';
+    echo '<style>body{background:#f1f5f9;margin:0;padding:1rem;}.homepage-hero,.steps-section,.hero-section,.site-footer{display:none !important;}</style>';
     echo '</head><body>';
+    if (isset($_GET['back'])) {
+        echo '<div class="mb-3">
+            <a href="#" onclick="if(window.parent && typeof window.parent.showSection === \'function\') { window.parent.showSection(\'' . htmlspecialchars($_GET['back']) . '\', \'Bảng điều khiển\'); return false; }" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" style="border-radius: 10px; padding: 0.5rem 1rem;">
+                <i class="bi bi-arrow-left"></i> Quay lại bảng điều khiển
+            </a>
+        </div>';
+    }
 }
 
 // Build search/filter query
@@ -102,7 +109,7 @@ $defaultHeroRelative = 'assets/img/hero-home.png';
 $heroImageRelative = $defaultHeroRelative;
 $defaultHeroPath = __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $defaultHeroRelative);
 if (!file_exists($defaultHeroPath)) {
-    $galleryDir = __DIR__ . DIRECTORY_SEPARATOR . 'Ảnh Giao diện';
+    $galleryDir = __DIR__ . DIRECTORY_SEPARATOR . 'images';
     if (is_dir($galleryDir)) {
         $glob = glob($galleryDir . DIRECTORY_SEPARATOR . '*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}', GLOB_BRACE);
         if ($glob) {
@@ -625,7 +632,7 @@ $heroImageSrc = encode_relative_url_path($heroImageRelative);
                         <!-- Header: Title + Status -->
                         <div class="post-card-header">
                             <h3 class="post-card-title">
-                                <a href="view_post.php?id=<?php echo $p['id']; ?>" class="stretched-link"><?php echo htmlspecialchars($p['title']); ?></a>
+                                <a href="view_post.php?id=<?php echo $p['id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="stretched-link"><?php echo htmlspecialchars($p['title']); ?></a>
                             </h3>
                             <?php 
                             $status = $p['status'] ?? 'open';
@@ -700,7 +707,7 @@ $heroImageSrc = encode_relative_url_path($heroImageRelative);
                         <!-- Footer: Button + Bookmark & Time -->
                         <div class="post-card-footer">
                             <div class="post-card-footer-left">
-                                <a href="view_post.php?id=<?php echo $p['id']; ?>" class="post-card-btn">
+                                <a href="view_post.php?id=<?php echo $p['id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" class="post-card-btn">
                                     <i class="bi bi-eye"></i> Xem chi tiết
                                 </a>
                                 <?php if (is_logged_in()): ?>

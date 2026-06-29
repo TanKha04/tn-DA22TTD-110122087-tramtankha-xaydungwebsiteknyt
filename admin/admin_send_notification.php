@@ -57,10 +57,12 @@ require_once 'header.php';
                     <p>Gửi thông báo đến người dùng trong hệ thống</p>
                 </div>
             </div>
-            <a href="admin.php" class="btn-back">
-                <i class="bi bi-arrow-left"></i>
-                <span>Quay lại</span>
-            </a>
+            <?php if (!$isEmbed): ?>
+                <a href="admin_dashboard.php" class="btn-back">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Quay lại</span>
+                </a>
+            <?php endif; ?>
         </div>
 
         <!-- Alert Messages -->
@@ -139,10 +141,17 @@ require_once 'header.php';
 
                         <!-- Action Buttons -->
                         <div class="form-actions">
-                            <a href="admin.php" class="btn-cancel">
-                                <i class="bi bi-x-lg"></i>
-                                <span>Hủy bỏ</span>
-                            </a>
+                            <?php if ($isEmbed): ?>
+                                <a href="#" onclick="if (window.parent && typeof window.parent.showPanel === 'function') { window.parent.showPanel('overview', 'Bảng điều khiển'); } else { window.parent.showSection('welcome', 'Bảng điều khiển'); } return false;" class="btn-cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                    <span>Hủy bỏ</span>
+                                </a>
+                            <?php else: ?>
+                                <a href="admin_dashboard.php" class="btn-cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                    <span>Hủy bỏ</span>
+                                </a>
+                            <?php endif; ?>
                             <button type="submit" class="btn-send">
                                 <i class="bi bi-send-fill"></i>
                                 <span>Gửi thông báo</span>

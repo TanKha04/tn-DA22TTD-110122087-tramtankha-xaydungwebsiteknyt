@@ -36,6 +36,13 @@ if (!$isEmbed) {
     echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">';
     echo '<style>body{background:#f1f5f9;margin:0;padding:1rem;}</style>';
     echo '</head><body>';
+    if (isset($_GET['back'])) {
+        echo '<div class="mb-3">
+            <a href="#" onclick="if(window.parent && typeof window.parent.showSection === \'function\') { window.parent.showSection(\'' . htmlspecialchars($_GET['back']) . '\', \'Bảng điều khiển\'); return false; }" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" style="border-radius: 10px; padding: 0.5rem 1rem;">
+                <i class="bi bi-arrow-left"></i> Quay lại bảng điều khiển
+            </a>
+        </div>';
+    }
 }
 ?>
 <style>
@@ -419,7 +426,7 @@ if (!$isEmbed) {
                                 <?php endif; ?>
                             </td>
                             <td data-label="Thao tác" style="text-align: right;">
-                                <a class="btn-detail" href="view_post.php?id=<?php echo (int)($fav['id']); ?>">👁 Xem chi tiết</a>
+                                <a class="btn-detail" href="view_post.php?id=<?php echo (int)($fav['id']); ?><?php echo $isEmbed ? '&embed=1' : ''; ?>">👁 Xem chi tiết</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

@@ -213,7 +213,7 @@ if (!isset($isEmbed)) {
                 <?php endif; ?>
               <?php endif; ?>
               <li><a class="dropdown-item" href="conversations.php"><i class="bi bi-chat-dots me-2"></i>Chat</a></li>
-              <li><a class="dropdown-item" href="edit_profile.php"><i class="bi bi-person-circle me-2"></i>Hồ sơ</a></li>
+              <li><a class="dropdown-item" href="view_profile.php?id=<?php echo $_SESSION['user_id'] ?? 0; ?>"><i class="bi bi-person-circle me-2"></i>Hồ sơ</a></li>
               <?php if (!is_admin_user()): ?>
                 <li><a class="dropdown-item" href="account_request.php"><i class="bi bi-gear me-2"></i>Hỗ trợ tài khoản</a></li>
               <?php endif; ?>

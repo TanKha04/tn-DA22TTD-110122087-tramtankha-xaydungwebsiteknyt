@@ -7,3 +7,12 @@ php_value memory_limit 256M
 
 # Enable mod_rewrite
 RewriteEngine On
+
+# Điều hướng các yêu cầu admin_*.php cũ sang admin.php?route=*
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin_([a-zA-Z0-9_-]+)\.php$ admin.php?route=$1 [QSA,L]
+
+# Điều hướng các yêu cầu create_*.php cũ sang create.php?route=*
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^create_([a-zA-Z0-9_-]+)\.php$ create.php?route=$1 [QSA,L]
+

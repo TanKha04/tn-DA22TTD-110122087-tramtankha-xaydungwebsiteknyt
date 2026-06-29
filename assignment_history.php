@@ -141,6 +141,13 @@ if (!$isEmbed) {
 ?>
 
 <div class="assignment-history-page">
+    <?php if ($isEmbed && isset($_GET['back'])): ?>
+        <div class="mb-3 px-3 pt-3">
+            <a href="#" onclick="if(window.parent && typeof window.parent.showSection === 'function') { window.parent.showSection('<?php echo htmlspecialchars($_GET['back']); ?>', 'Bảng điều khiển'); return false; }" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" style="border-radius: 10px; padding: 0.5rem 1rem;">
+                <i class="bi bi-arrow-left"></i> Quay lại bảng điều khiển
+            </a>
+        </div>
+    <?php endif; ?>
     <style>
     /* Premium Calendar CSS */
     .calendar-container {
@@ -359,10 +366,6 @@ if (!$isEmbed) {
                 </p>
             </div>
             <div class="history-header-actions">
-                <a href="<?php echo htmlspecialchars($dashboardLink); ?>" class="btn-history-outline">
-                    <i class="bi bi-arrow-left"></i>
-                    Bảng điều khiển
-                </a>
                 <?php if ($isStudent): ?>
                     <a href="index.php?type=recruitment#posts" class="btn-history-primary">
                         <i class="bi bi-search"></i>
@@ -491,7 +494,7 @@ if (!$isEmbed) {
                                     
                                     <!-- Col 4: Action button -->
                                     <div class="history-item-action">
-                                        <a class="btn-view-post" href="appointment_details.php?id=<?php echo (int)$appt['id']; ?>" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff;">
+                                        <a class="btn-view-post" href="appointment_details.php?id=<?php echo (int)$appt['id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff;">
                                             <span>Chi tiết</span>
                                             <i class="bi bi-arrow-right"></i>
                                         </a>
@@ -511,21 +514,10 @@ if (!$isEmbed) {
                         <div class="empty-state-icon">
                             <i class="bi bi-calendar2-week"></i>
                         </div>
-                        <h3 class="empty-state-title">Chưa có dữ liệu trong 30 ngày qua</h3>
-                        <p class="empty-state-desc">
+                        <h3 class="history-empty-title">Chưa có dữ liệu trong 30 ngày qua</h3>
+                        <p class="history-empty-desc">
                             Mỗi khi bạn <?php echo $isStudent ? 'được chọn hỗ trợ' : 'chọn một sinh viên'; ?>, hệ thống sẽ ghi lại tại đây.
                         </p>
-                        <?php if ($isStudent): ?>
-                            <a href="index.php?type=recruitment#posts" class="btn-history-primary btn-lg">
-                                <i class="bi bi-compass"></i>
-                                Khám phá bài tuyển
-                            </a>
-                        <?php else: ?>
-                            <a href="index.php?type=application#posts" class="btn-history-primary btn-lg">
-                                <i class="bi bi-people"></i>
-                                Tìm sinh viên phù hợp
-                            </a>
-                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <!-- History List -->
@@ -577,7 +569,7 @@ if (!$isEmbed) {
                                     </div>
                                     
                                     <div class="history-item-action">
-                                        <a class="btn-view-post" href="view_post.php?id=<?php echo (int)$row['post_id']; ?>">
+                                        <a class="btn-view-post" href="view_post.php?id=<?php echo (int)$row['post_id']; ?><?php echo $isEmbed ? '&embed=1' : ''; ?>&back=history">
                                             <span>Xem bài</span>
                                             <i class="bi bi-arrow-right"></i>
                                         </a>
@@ -654,7 +646,7 @@ if (!$isEmbed) {
                                 echo '<div class="calendar-events">';
                                 foreach ($dayAppts as $da) {
                                     $timeText = date('H:i', strtotime($da['start_time'] ?? '08:00:00')) . '-' . date('H:i', strtotime($da['end_time'] ?? '17:00:00'));
-                                    echo '<a href="appointment_details.php?id=' . $da['id'] . '" class="calendar-event-pill" title="Lịch hẹn với ' . htmlspecialchars($da['counterparty_name']) . '" onclick="event.stopPropagation();">';
+                                    echo '<a href="appointment_details.php?id=' . $da['id'] . ($isEmbed ? '&embed=1' : '') . '" class="calendar-event-pill" title="Lịch hẹn với ' . htmlspecialchars($da['counterparty_name']) . '" onclick="event.stopPropagation();">';
                                     echo $timeText . ' ' . htmlspecialchars($da['counterparty_name']);
                                     echo '</a>';
                                 }
@@ -735,7 +727,7 @@ function showDayDetails(dateStr, dayNum, eventsJson) {
                             🕒 Khung giờ: ${evt.time}
                         </div>
                     </div>
-                    <a href="appointment_details.php?id=${evt.id}" class="btn btn-sm btn-outline-primary fw-bold" style="border-radius: 8px; padding: 0.35rem 0.75rem;">
+                    <a href="appointment_details.php?id=${evt.id}<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="btn btn-sm btn-outline-primary fw-bold" style="border-radius: 8px; padding: 0.35rem 0.75rem;">
                         Xem chi tiết <i class="bi bi-arrow-right"></i>
                     </a>
                 </div>
@@ -758,6 +750,20 @@ document.addEventListener("DOMContentLoaded", function() {
         if (triggerEl) {
             const tab = new bootstrap.Tab(triggerEl);
             tab.show();
+        }
+    }
+});
+
+// Chuyển hướng xem bài đăng qua Iframe của Dashboard nếu có
+document.addEventListener('click', function(e) {
+    const targetLink = e.target.closest('a');
+    if (targetLink && targetLink.getAttribute('href')) {
+        const href = targetLink.getAttribute('href');
+        if (href.startsWith('view_post.php') && targetLink.getAttribute('target') !== '_blank') {
+            if (window.parent && typeof window.parent.openPostInDashboard === 'function') {
+                e.preventDefault();
+                window.parent.openPostInDashboard(href);
+            }
         }
     }
 });

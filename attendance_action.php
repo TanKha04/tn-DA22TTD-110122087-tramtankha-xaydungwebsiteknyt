@@ -301,10 +301,24 @@ try {
             $updAppt = $pdo->prepare('UPDATE appointments SET status = \'completed\', notes = ?, updated_at = NOW() WHERE id = ?');
             $updAppt->execute([$newNotes, $apptId]);
 
-            // Cập nhật bài đăng gốc sang trạng thái completed
-            // (Đồng bộ hóa để chốt công việc)
-            $updPost = $pdo->prepare('UPDATE posts SET status = \'completed\' WHERE assigned_to = ? AND user_id = ? AND status = \'taken\'');
-            $updPost->execute([$appt['student_id'], $appt['patient_id']]);
+            // Tìm tin tuyển dụng đang được gán cho sinh viên này của bệnh nhân
+            $getPost = $pdo->prepare('SELECT id FROM posts WHERE assigned_to = ? AND user_id = ? AND status = \'taken\' LIMIT 1');
+            $getPost->execute([$appt['student_id'], $appt['patient_id']]);
+            $linkedPost = $getPost->fetch(PDO::FETCH_ASSOC);
+
+            if ($linkedPost) {
+                $postId = $linkedPost['id'];
+                // Mở lại bài đăng và xóa gán sinh viên để người khác hoặc chính sinh viên này có thể ứng tuyển lại
+                $updPost = $pdo->prepare('UPDATE posts SET status = \'open\', assigned_to = NULL WHERE id = ?');
+                $updPost->execute([$postId]);
+
+                // Xóa các tin nhắn ứng tuyển cũ liên quan đến bài viết này
+                $deleteMsg = $pdo->prepare("DELETE FROM messages WHERE post_id = ? AND message LIKE 'Sinh viên ứng tuyển:%'");
+                $deleteMsg->execute([$postId]);
+
+                $deleteApps = $pdo->prepare("DELETE FROM applications WHERE post_id = ?");
+                $deleteApps->execute([$postId]);
+            }
 
             // Gửi tin nhắn vào hội thoại chat
             $user1 = min($appt['patient_id'], $appt['student_id']);

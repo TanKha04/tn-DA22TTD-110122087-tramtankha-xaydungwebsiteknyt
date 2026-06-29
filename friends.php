@@ -143,6 +143,49 @@ if (!$isEmbed) {
 </style>
 
 <div class="friends-page">
+    <?php 
+    $backParam = $_GET['back'] ?? '';
+    $referer = $_SERVER['HTTP_REFERER'] ?? '';
+    
+    // Default back url is conversations.php
+    $backUrl = 'conversations.php' . ($isEmbed ? '?embed=1' : '');
+    
+    if ($backParam === 'messages') {
+        $backUrl = 'view_messages.php' . ($isEmbed ? '?embed=1' : '');
+    } elseif ($backParam === 'notifications') {
+        $backUrl = 'view_messages.php?from_admin=1' . ($isEmbed ? '&embed=1' : '');
+    } elseif ($backParam === 'chat') {
+        $backUrl = 'conversations.php' . ($isEmbed ? '?embed=1' : '');
+        if (stripos($referer, 'back=notifications') !== false) {
+            $backUrl .= '&back=notifications';
+        } elseif (stripos($referer, 'back=messages') !== false) {
+            $backUrl .= '&back=messages';
+        }
+    } elseif (stripos($referer, 'conversations.php') !== false) {
+        $backUrl = $referer;
+    } elseif (stripos($referer, 'view_messages.php') !== false) {
+        $backUrl = $referer;
+    }
+    
+    // Check if we should append the back param from referer if not explicitly set
+    if (empty($backParam)) {
+        if (stripos($referer, 'back=notifications') !== false) {
+            $backUrl .= (stripos($backUrl, '?') !== false ? '&' : '?') . 'back=notifications';
+        } elseif (stripos($referer, 'back=messages') !== false) {
+            $backUrl .= (stripos($backUrl, '?') !== false ? '&' : '?') . 'back=messages';
+        }
+    }
+    
+    if ($isEmbed || !empty($backParam) || stripos($referer, 'conversations.php') !== false || stripos($referer, 'view_messages.php') !== false): 
+    ?>
+        <div class="mb-3 d-flex no-print">
+            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 fw-semibold" href="<?php echo htmlspecialchars($backUrl); ?>" style="border-radius: 12px; padding: 0.5rem 1.25rem; font-size: 0.95rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569; text-decoration: none; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                <i class="bi bi-arrow-left"></i>
+                Quay lại
+            </a>
+        </div>
+    <?php endif; ?>
+
     <div class="friends-header">
         <h1><i class="bi bi-people-fill me-2"></i>Bạn bè</h1>
         <p>Quản lý danh sách bạn bè và lời mời kết bạn</p>

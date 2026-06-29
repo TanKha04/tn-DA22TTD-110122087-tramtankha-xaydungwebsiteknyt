@@ -30,6 +30,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
       if (in_array($status, ['resolved', 'rejected'], true)) {
         $stmt = $pdo->prepare("UPDATE account_requests SET status = ?, admin_note = ?, processed_at = NOW() WHERE id = ?");
         $stmt->execute([$status, $note ?: null, $reqId]);
+        
+        // Auto-update verification documents if type is update_credentials and status is resolved
+        if ($status === 'resolved') {
+          $fetchReq = $pdo->prepare("SELECT user_id, request_type, document_card, document_internship FROM account_requests WHERE id = ?");
+          $fetchReq->execute([$reqId]);
+          $reqData = $fetchReq->fetch(PDO::FETCH_ASSOC);
+
+          if ($reqData && $reqData['request_type'] === 'update_credentials') {
+            $userId = (int)$reqData['user_id'];
+            
+            // Get user info to populate verifications table
+            $fetchUser = $pdo->prepare("SELECT name, email, student_id, class_code, location, phone FROM users WHERE id = ?");
+            $fetchUser->execute([$userId]);
+            $userData = $fetchUser->fetch(PDO::FETCH_ASSOC);
+            
+            if ($userData) {
+              $fullName = $userData['name'] ?? $userData['email'] ?? '';
+              $studentCode = $userData['student_id'] ?? '';
+              $className = $userData['class_code'] ?? '';
+              $address = $userData['location'] ?? '';
+              $phone = $userData['phone'] ?? '';
+              
+              $docCard = $reqData['document_card'];
+              $docInternship = $reqData['document_internship'];
+              
+              // Fallback to previous files if not updated
+              $fetchOldV = $pdo->prepare("SELECT document_card, document_internship FROM verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1");
+              $fetchOldV->execute([$userId]);
+              $oldV = $fetchOldV->fetch(PDO::FETCH_ASSOC);
+              
+              if (!$docCard && $oldV) {
+                $docCard = $oldV['document_card'];
+              }
+              if (!$docInternship && $oldV) {
+                $docInternship = $oldV['document_internship'];
+              }
+
+              // Insert to verifications
+              $insertV = $pdo->prepare("INSERT INTO verifications (user_id, full_name, student_code, class_name, address, phone, document_card, document_internship, document_type, document_path, status, created_at, admin_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'student_card', '', 'approved', NOW(), ?)");
+              $insertV->execute([
+                $userId,
+                $fullName,
+                $studentCode,
+                $className,
+                $address,
+                $phone,
+                $docCard,
+                $docInternship,
+                'Đã phê duyệt yêu cầu cập nhật minh chứng mới từ bộ phận hỗ trợ. ' . $note
+              ]);
+
+              // Update users flags
+              $updateUser = $pdo->prepare("UPDATE users SET verified = 1, can_post = 1 WHERE id = ?");
+              $updateUser->execute([$userId]);
+
+              // Send system DM/notification
+              $msgContent = 'Yêu cầu cập nhật ảnh minh chứng/giấy tờ mới của bạn đã được quản trị viên xử lý và phê duyệt thành công. Hồ sơ năng lực của bạn đã được cập nhật.';
+              if (!empty($note)) {
+                $msgContent .= "\n\nGhi chú từ admin: " . $note;
+              }
+              $sendMsg = $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, created_at) VALUES (?, ?, ?, NOW())");
+              $sendMsg->execute([$_SESSION['user_id'], $userId, $msgContent]);
+            }
+          }
+        }
       } else {
         $stmt = $pdo->prepare("UPDATE account_requests SET status = ?, admin_note = ? WHERE id = ?");
         $stmt->execute([$status, $note ?: null, $reqId]);
@@ -1159,11 +1224,6 @@ require_once 'header.php';
             </div>
             <span class="hero-hint">Chọn một chức năng từ menu bên trái để bắt đầu.</span>
           </div>
-          <div class="admin-hero-actions">
-            <a class="hero-btn hero-primary" href="admin_posts.php?create=application#create-post"><i class="bi bi-person-badge-fill"></i> Tạo tin ứng tuyển</a>
-            <a class="hero-btn hero-secondary" href="admin_send_notification.php"><i class="bi bi-megaphone-fill"></i> Thông báo</a>
-            <a class="hero-btn hero-outline" href="conversations.php"><i class="bi bi-chat-dots"></i> Tin nhắn</a>
-          </div>
         </div>
       </div>
 
@@ -1171,49 +1231,49 @@ require_once 'header.php';
       <div class="row g-3 mb-3">
         <div class="col-12 col-md-6 col-xl-3">
           <div class="feature-card">
-            <div class="feature-card-header with-image" style="background-image: url('Ảnh Giao diện/Ảnh Sinh Viên Y.jpg');">
+            <div class="feature-card-header with-image" style="background-image: url('images/anh_sinh_vien_y.jpg');">
               <div class="feature-icon"><i class="bi bi-megaphone-fill"></i></div>
             </div>
             <div class="feature-card-body">
               <div class="feature-title">Quản lý bài viết</div>
               <div class="feature-desc">Tạo, chỉnh sửa và duyệt tin tuyển/ứng tuyển.</div>
-              <a class="feature-link" href="admin_posts.php"><span>Xem tin</span> <i class="bi bi-arrow-right"></i></a>
+              <a class="feature-link" href="#" onclick="return showSection('posts', 'Quản lý bài viết')"><span>Xem tin</span> <i class="bi bi-arrow-right"></i></a>
             </div>
           </div>
         </div>
         <div class="col-12 col-md-6 col-xl-3">
           <div class="feature-card">
-            <div class="feature-card-header with-image" style="background-image: url('Ảnh Giao diện/Sinh Viên Y Khám Bệnh Tại Nhà.jpg'); --overlay-color: linear-gradient(135deg, rgba(16,185,129,0.8), rgba(52,211,153,0.7));">
+            <div class="feature-card-header with-image" style="background-image: url('images/sinh_vien_y_kham_benh_tai_nha.jpg'); --overlay-color: linear-gradient(135deg, rgba(16,185,129,0.8), rgba(52,211,153,0.7));">
               <div class="feature-icon"><i class="bi bi-patch-check-fill"></i></div>
             </div>
             <div class="feature-card-body">
               <div class="feature-title">Xác minh người dùng</div>
               <div class="feature-desc">Duyệt hồ sơ sinh viên và giấy tờ liên quan.</div>
-              <a class="feature-link" href="admin_verifications.php"><span>Xem danh sách</span> <i class="bi bi-arrow-right"></i></a>
+              <a class="feature-link" href="#" onclick="return showSection('verifications', 'Xác minh người dùng')"><span>Xem danh sách</span> <i class="bi bi-arrow-right"></i></a>
             </div>
           </div>
         </div>
         <div class="col-12 col-md-6 col-xl-3">
           <div class="feature-card">
-            <div class="feature-card-header with-image" style="background-image: url('Ảnh Giao diện/Ảnh Sinh Viên Y khám bệnh.png'); --overlay-color: linear-gradient(135deg, rgba(245,158,11,0.8), rgba(251,191,36,0.7));">
+            <div class="feature-card-header with-image" style="background-image: url('images/anh_sinh_vien_y_kham_benh.png'); --overlay-color: linear-gradient(135deg, rgba(245,158,11,0.8), rgba(251,191,36,0.7));">
               <div class="feature-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
             </div>
             <div class="feature-card-body">
               <div class="feature-title">Thống kê hệ thống</div>
               <div class="feature-desc">Xem thống kê và báo cáo hoạt động.</div>
-              <a class="feature-link" href="admin_reports.php"><span>Xem thống kê</span> <i class="bi bi-arrow-right"></i></a>
+              <a class="feature-link" href="#" onclick="return showSection('reports', 'Thống kê hệ thống')"><span>Xem thống kê</span> <i class="bi bi-arrow-right"></i></a>
             </div>
           </div>
         </div>
         <div class="col-12 col-md-6 col-xl-3">
           <div class="feature-card">
-            <div class="feature-card-header with-image" style="background-image: url('Ảnh Giao diện/Sinh Viên Y Khám Bệnh.webp'); --overlay-color: linear-gradient(135deg, rgba(139,92,246,0.8), rgba(167,139,250,0.7));">
+            <div class="feature-card-header with-image" style="background-image: url('images/sinh_vien_y_kham_benh.webp'); --overlay-color: linear-gradient(135deg, rgba(139,92,246,0.8), rgba(167,139,250,0.7));">
               <div class="feature-icon"><i class="bi bi-star-fill"></i></div>
             </div>
             <div class="feature-card-body">
               <div class="feature-title">Đánh giá người dùng</div>
               <div class="feature-desc">Xem và quản lý các đánh giá, phản hồi.</div>
-              <a class="feature-link" href="#ratings"><span>Xem đánh giá</span> <i class="bi bi-arrow-right"></i></a>
+              <a class="feature-link" href="#" onclick="return showPanel('ratings', 'Đánh giá người dùng')"><span>Xem đánh giá</span> <i class="bi bi-arrow-right"></i></a>
             </div>
           </div>
         </div>
@@ -2063,6 +2123,7 @@ require_once 'header.php';
             </button>
           </form>
           <form method="get" class="filter-form w-100">
+            <input type="hidden" name="panel" value="ratings">
             <input type="text" name="rating_keyword" value="<?php echo htmlspecialchars($ratingFilters['keyword'] ?? ''); ?>" class="form-control" placeholder="Tìm theo tên hoặc email" style="flex:2;min-width:150px;">
             <select name="rating_score" class="form-select" style="flex:1;min-width:100px;">
               <option value="">Tất cả điểm</option>
@@ -2073,7 +2134,7 @@ require_once 'header.php';
             <button type="submit" class="btn-filter btn-filter-primary">
               <i class="bi bi-funnel"></i> Lọc
             </button>
-            <a href="admin_dashboard.php" class="btn-filter btn-filter-outline">Đặt lại</a>
+            <a href="admin_dashboard.php?panel=ratings" class="btn-filter btn-filter-outline">Đặt lại</a>
           </form>
         </div>
         <div class="section-body section-body-scroll">
@@ -2358,6 +2419,7 @@ require_once 'header.php';
         </div>
         <div class="card-body" style="max-height:400px;overflow:auto;padding:1.25rem;">
           <form method="get" class="users-search-form">
+            <input type="hidden" name="panel" value="new-users">
             <div class="d-flex gap-2 flex-wrap">
               <input type="text" name="user_name" class="form-control" placeholder="🔍 Tìm theo tên hoặc email" value="<?php echo htmlspecialchars($_GET['user_name'] ?? ''); ?>" style="flex:1;min-width:200px;">
               <select name="user_role" class="form-select" style="width:170px;">
@@ -2367,7 +2429,7 @@ require_once 'header.php';
                 <option value="admin" <?php echo (isset($_GET['user_role']) && $_GET['user_role']==='admin') ? 'selected' : ''; ?>>👑 Admin</option>
               </select>
               <button type="submit" class="btn btn-filter">Lọc</button>
-              <a href="admin_dashboard.php" class="btn btn-reset">Đặt lại</a>
+              <a href="admin_dashboard.php?panel=new-users" class="btn btn-reset">Đặt lại</a>
             </div>
           </form>
           <?php if (empty($recentUsers)): ?>
@@ -2527,7 +2589,7 @@ require_once 'header.php';
                     </div>
                     <div class="comment-text"><?php echo nl2br(htmlspecialchars($c['comment'] ?? '')); ?></div>
                     <div class="comment-meta">
-                      <a href="view_post.php?id=<?php echo $c['post_id']; ?>" target="_blank" class="post-link">
+                      <a href="view_post.php?id=<?php echo $c['post_id']; ?>&back=comments" class="post-link">
                         <i class="bi bi-file-earmark-text"></i>
                         <?php echo htmlspecialchars(mb_substr($c['post_title'] ?? '', 0, 50)); ?><?php echo mb_strlen($c['post_title'] ?? '') > 50 ? '...' : ''; ?>
                       </a>
@@ -2539,7 +2601,7 @@ require_once 'header.php';
                             onclick="toggleCommentVisibility(<?php echo (int)$c['id']; ?>, <?php echo !empty($c['is_hidden']) ? '0' : '1'; ?>)">
                       <i class="bi <?php echo !empty($c['is_hidden']) ? 'bi-eye-fill' : 'bi-eye-slash-fill'; ?>"></i>
                     </button>
-                    <a href="view_post.php?id=<?php echo $c['post_id']; ?>#comment-<?php echo $c['id']; ?>" target="_blank" class="action-btn btn-view" title="Xem bài viết">
+                    <a href="view_post.php?id=<?php echo $c['post_id']; ?>&back=comments#comment-<?php echo $c['id']; ?>" class="action-btn btn-view" title="Xem bài viết">
                       <i class="bi bi-box-arrow-up-right"></i>
                     </a>
                     <button class="action-btn btn-delete" title="Xóa bình luận" onclick="deleteComment(<?php echo (int)$c['id']; ?>)">
@@ -2900,6 +2962,7 @@ require_once 'header.php';
         <div class="section-body">
           <!-- Search Filter -->
           <form method="get" class="request-search-form">
+            <input type="hidden" name="panel" value="user-requests">
             <div class="search-input-wrapper">
               <i class="bi bi-search"></i>
               <input type="text" name="filter_name" class="form-control" placeholder="Tìm theo tên người dùng..." value="<?php echo htmlspecialchars($_GET['filter_name'] ?? ''); ?>">
@@ -2908,7 +2971,7 @@ require_once 'header.php';
               <i class="bi bi-search"></i>
               <span>Tìm</span>
             </button>
-            <a href="admin_dashboard.php" class="btn-reset">
+            <a href="admin_dashboard.php?panel=user-requests" class="btn-reset">
               <i class="bi bi-arrow-counterclockwise"></i>
               <span>Đặt lại</span>
             </a>
@@ -2971,6 +3034,22 @@ require_once 'header.php';
                     <div class="request-content">
                       <?php echo nl2br(htmlspecialchars($req['details'] ?? $req['notes'] ?? 'Không có chi tiết')); ?>
                     </div>
+                    
+                    <?php if (!empty($req['document_card']) || !empty($req['document_internship'])): ?>
+                      <div class="request-documents-admin mt-3" style="display: flex; gap: 10px; flex-wrap: wrap; background: #f3f4f6; padding: 0.75rem 1rem; border-radius: 10px; border: 1px solid #e5e7eb;">
+                        <span style="font-weight:700; color:#4b5563; font-size: 0.85rem;"><i class="bi bi-paperclip"></i> Giấy tờ đính kèm mới:</span>
+                        <?php if (!empty($req['document_card'])): ?>
+                          <a href="javascript:void(0)" onclick="viewNewDocument('<?php echo htmlspecialchars(public_url_for($req['document_card'])); ?>', 'Ảnh thẻ sinh viên mới của <?php echo htmlspecialchars(addslashes($req['user_name'] ?? '')); ?>')" class="btn btn-sm btn-outline-primary" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; border: 1px solid #3b82f6; color: #3b82f6; background: #fff;">
+                            <i class="bi bi-image"></i> Xem ảnh thẻ mới
+                          </a>
+                        <?php endif; ?>
+                        <?php if (!empty($req['document_internship'])): ?>
+                          <a href="javascript:void(0)" onclick="viewNewDocument('<?php echo htmlspecialchars(public_url_for($req['document_internship'])); ?>', 'Chứng chỉ/Bằng cấp mới của <?php echo htmlspecialchars(addslashes($req['user_name'] ?? '')); ?>')" class="btn btn-sm btn-outline-success" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; border: 1px solid #10b981; color: #10b981; background: #fff; margin-left: 5px;">
+                            <i class="bi bi-file-earmark-medical"></i> Xem chứng chỉ mới
+                          </a>
+                        <?php endif; ?>
+                      </div>
+                    <?php endif; ?>
                     
                     <?php if (!empty($req['admin_note'])): ?>
                       <div class="admin-note-display">
@@ -3262,6 +3341,27 @@ require_once 'header.php';
     return false;
   }
 
+  // View document in modal overlay instead of new tab
+  window.viewNewDocument = function(url, title) {
+    var modalEl = document.getElementById('docImageModal');
+    var docImage = document.getElementById('docImageElement');
+    var titleEl = document.querySelector('#docImageModalLabel span');
+    var downloadBtn = document.getElementById('docImageDownloadBtn');
+    
+    if (docImage && titleEl) {
+      docImage.src = url;
+      titleEl.textContent = title;
+      if (downloadBtn) {
+        downloadBtn.href = url;
+        var filename = url.substring(url.lastIndexOf('/')+1);
+        downloadBtn.setAttribute('download', filename);
+      }
+      
+      var myModal = new bootstrap.Modal(modalEl);
+      myModal.show();
+    }
+  }
+
   // Open a section if provided via URL (?section=users)
   document.addEventListener('DOMContentLoaded', function() {
     try {
@@ -3303,6 +3403,30 @@ require_once 'header.php';
   });
 </script>
 
+<!-- Modal xem ảnh tài liệu mới (lightbox) -->
+<div class="modal fade" id="docImageModal" tabindex="-1" aria-labelledby="docImageModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 10px 40px rgba(0,0,0,0.2); overflow: hidden;">
+      <div class="modal-header" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 1rem 1.5rem;">
+        <h5 class="modal-title" id="docImageModalLabel" style="font-weight: 700; color: #1e293b; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i class="bi bi-file-earmark-image" style="color: #3b82f6;"></i>
+          <span>Chi tiết tài liệu đính kèm</span>
+        </h5>
+        <div class="d-flex gap-2">
+          <a id="docImageDownloadBtn" href="" download class="btn btn-outline-primary d-inline-flex align-items-center gap-1 btn-sm fw-semibold" style="border-radius: 8px; padding: 0.35rem 0.75rem; transition: all 0.3s ease; border-color: #3b82f6; color: #3b82f6; background: #fff; text-decoration: none;">
+            <i class="bi bi-download"></i> Tải ảnh về
+          </a>
+          <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 btn-sm fw-semibold" data-bs-dismiss="modal" style="border-radius: 8px; padding: 0.35rem 0.75rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569;">
+            <i class="bi bi-arrow-left"></i> Quay lại
+          </button>
+        </div>
+      </div>
+      <div class="modal-body text-center" style="background: #0f172a; padding: 1.5rem; display: flex; justify-content: center; align-items: center; min-height: 300px;">
+        <img id="docImageElement" src="" alt="Tài liệu đính kèm" style="max-width: 100%; max-height: 70vh; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); object-fit: contain;">
+      </div>
+    </div>
+  </div>
+</div>
 
 <?php
 include_once 'chatbot_widget.php';

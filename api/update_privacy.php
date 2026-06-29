@@ -12,8 +12,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $userId = $_SESSION['user_id'];
 $input = json_decode(file_get_contents('php://input'), true);
 
-$showPhone = isset($input['show_phone']) ? (int)$input['show_phone'] : 1;
-$showEmail = isset($input['show_email']) ? (int)$input['show_email'] : 1;
+$showPhone = isset($input['show_phone']) ? (int)$input['show_phone'] : (isset($input['showPhone']) ? (int)$input['showPhone'] : 1);
+$showEmail = isset($input['show_email']) ? (int)$input['show_email'] : (isset($input['showEmail']) ? (int)$input['showEmail'] : 1);
 $allowMessages = isset($input['allow_messages']) ? (int)$input['allow_messages'] : 1;
 
 try {

@@ -33,6 +33,64 @@ $isAdmin = is_admin_user();
 $currentUserId = $loggedIn ? (int)$_SESSION['user_id'] : null;
 $isOwner = $loggedIn && (int)($post['user_id'] ?? 0) === $currentUserId;
 
+$isEmbed = isset($_GET['embed']) && $_GET['embed'] == '1';
+$numPendingVerifications = 0;
+$numAccountRequests = 0;
+if ($isAdmin) {
+    try {
+        $numPendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $numPendingVerifications = 0;
+    }
+    try {
+        $numAccountRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $numAccountRequests = 0;
+    }
+}
+
+$backParam = $_GET['back'] ?? '';
+$fromReports = (isset($_GET['from']) && $_GET['from'] === 'reports') || $backParam === 'reports';
+$backUrl = 'index.php#posts';
+if ($backParam === 'reports') {
+    $backUrl = 'admin_reports.php' . ($isEmbed ? '?embed=1' : '');
+} elseif ($backParam === 'admin') {
+    $backUrl = 'admin_posts.php' . ($isEmbed ? '?embed=1' : '');
+    if ($fromReports) {
+        $backUrl .= ($isEmbed ? '&' : '?') . 'from=reports';
+    }
+} elseif ($backParam === 'favorites') {
+    $backUrl = 'admin_favorites.php' . ($isEmbed ? '?embed=1' : '');
+    if ($fromReports) {
+        $backUrl .= ($isEmbed ? '&' : '?') . 'from=reports';
+    }
+} elseif ($backParam === 'comments') {
+    $backUrl = 'admin_dashboard.php?panel=comments';
+} elseif ($backParam === 'history') {
+    $backUrl = 'assignment_history.php' . ($isEmbed ? '?embed=1' : '');
+} else {
+    $referer = $_SERVER['HTTP_REFERER'] ?? '';
+    if (stripos($referer, 'admin_reports.php') !== false) {
+        $backUrl = 'admin_reports.php' . ($isEmbed ? '?embed=1' : '');
+    } elseif (stripos($referer, 'admin_posts.php') !== false) {
+        $backUrl = 'admin_posts.php' . ($isEmbed ? '?embed=1' : '');
+        if ($fromReports || stripos($referer, 'from=reports') !== false) {
+            $backUrl .= ($isEmbed ? '&' : '?') . 'from=reports';
+        }
+    } elseif (stripos($referer, 'admin_favorites.php') !== false) {
+        $backUrl = 'admin_favorites.php' . ($isEmbed ? '?embed=1' : '');
+        if ($fromReports || stripos($referer, 'from=reports') !== false) {
+            $backUrl .= ($isEmbed ? '&' : '?') . 'from=reports';
+        }
+    } elseif (stripos($referer, 'assignment_history.php') !== false) {
+        $backUrl = 'assignment_history.php' . ($isEmbed ? '?embed=1' : '');
+    } elseif (stripos($referer, 'dashboard_patient.php') !== false || stripos($referer, 'dashboard_student.php') !== false) {
+        $backUrl = $referer;
+    } elseif (stripos($referer, 'admin.php') !== false || stripos($referer, 'admin_dashboard.php') !== false) {
+        $backUrl = $referer;
+    }
+}
+
 // Define role and verification variables globally
 $needsVerification = $loggedIn && !$isAdmin && (($_SESSION['role'] ?? '') === 'student') && !is_student_verified();
 $currentUserRole = $_SESSION['role'] ?? '';
@@ -125,7 +183,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
             
             <!-- Comment Actions -->
             <div class="vp-comment-actions">
-                <?php if ($loggedIn): ?>
+                <?php if ($loggedIn && !$isAdmin): ?>
                     <button class="vp-comment-action <?php echo $isLiked ? 'liked' : ''; ?>" onclick="likeComment(<?php echo $c['id']; ?>, this)">
                         <i class="bi bi-heart<?php echo $isLiked ? '-fill' : ''; ?>"></i>
                         <span class="like-count"><?php echo $likeCount > 0 ? $likeCount : ''; ?></span>
@@ -148,7 +206,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                     </button>
                 <?php endif; ?>
                 
-                <?php if ($loggedIn && !$isOwner): ?>
+                <?php if ($loggedIn && !$isOwner && !$isAdmin): ?>
                     <button class="vp-comment-action" onclick="showReportModal(<?php echo $c['id']; ?>)">
                         <i class="bi bi-flag"></i> Báo cáo
                     </button>
@@ -1178,6 +1236,18 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
     color: #94a3b8;
     cursor: not-allowed;
 }
+.vp-btn-danger-outline {
+    background: white;
+    color: #ef4444;
+    border: 1px solid #fecaca;
+}
+.vp-btn-danger-outline:hover {
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #ef4444;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15);
+}
 
 /* Evidence details and Lightbox styles */
 .vp-evidence-grid {
@@ -1400,6 +1470,64 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
     background: #ffffff;
     margin-bottom: 1rem;
     border: 1px solid #f1f5f9;
+}
+
+/* Reply Form Styles */
+.vp-reply-form {
+    display: none;
+    margin-top: 0.75rem;
+    background: #ffffff;
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+}
+.vp-reply-form.show {
+    display: block;
+}
+.vp-reply-form textarea {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    resize: vertical;
+    min-height: 60px;
+    transition: all 0.2s;
+    background: white;
+}
+.vp-reply-form textarea:focus {
+    outline: none;
+    border-color: var(--vp-primary);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+.vp-reply-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+.vp-reply-btn {
+    padding: 0.4rem 1rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+}
+.vp-reply-btn.primary {
+    background: var(--vp-primary);
+    color: white;
+}
+.vp-reply-btn.primary:hover {
+    background: var(--vp-primary-hover);
+}
+.vp-reply-btn.secondary {
+    background: #f1f5f9;
+    color: #475569;
+}
+.vp-reply-btn.secondary:hover {
+    background: #e2e8f0;
 }
 
 /* Comment inputs */
@@ -1625,6 +1753,33 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
 .vp-lightbox-close:hover {
     background: rgba(255,255,255,0.35);
 }
+.vp-lightbox-download {
+    position: absolute;
+    top: -45px;
+    right: 48px;
+    background: #0ea5e9;
+    border: none;
+    padding: 0 16px;
+    height: 38px;
+    border-radius: 19px;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+.vp-lightbox-download:hover {
+    background: #0284c7;
+    transform: translateY(-1px);
+    color: white;
+}
+
 
 /* Alerts custom styling */
 .vp-alert {
@@ -1654,9 +1809,177 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
 }
 </style>
 
+<?php if ($isAdmin && !$isEmbed): ?>
+<link rel="stylesheet" href="assets/css/dashboard-sidebar.css?v=<?php echo time(); ?>">
+<style>
+  /* Match student/patient dashboard layout */
+  .premium-navbar { display: none !important; }
+  body { padding-top: 0 !important; margin: 0 !important; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .dashboard-container,
+  .container-wide {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .dashboard-layout {
+    min-height: 100vh !important;
+    margin: 0 !important;
+  }
+  .dashboard-main {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  body > .dashboard-layout {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  .container.py-4 { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  footer, .footer, .bg-light.text-muted { display: none !important; }
+  
+  /* Reset vp-page negative margin in admin standalone mode */
+  .vp-page {
+    margin: 0 !important;
+    padding: 2rem 1.5rem !important;
+  }
+</style>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="dashboard-sidebar">
+    <div class="sidebar-header">
+      <a href="index.php" class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+          <img src="ảnh/logo web.jpg" alt="Logo Kết nối Y tế" class="sidebar-logo-img">
+        </div>
+        <span>Kết nối Y tế</span>
+      </a>
+    </div>
+
+    <nav class="sidebar-menu">
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng quan</div>
+        <a href="admin_dashboard.php" class="sidebar-menu-item" data-section="welcome">
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>Bảng điều khiển</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tổng hợp</div>
+        <a href="admin_dashboard.php?panel=approvals" class="sidebar-menu-item" data-panel="approvals">
+          <i class="bi bi-clock-history"></i>
+          <span>Lịch sử xét duyệt</span>
+        </a>
+        <a href="admin_dashboard.php?panel=verify-requests" class="sidebar-menu-item" data-panel="verify-requests">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Yêu cầu xác thực</span>
+          <?php if ($numPendingVerifications > 0): ?>
+            <span class="badge bg-success"><?php echo $numPendingVerifications; ?></span>
+          <?php endif; ?>
+        </a>
+        <a href="admin_dashboard.php?panel=new-users" class="sidebar-menu-item" data-panel="new-users">
+          <i class="bi bi-person-lines-fill"></i>
+          <span>Người dùng mới</span>
+        </a>
+        <a href="admin_dashboard.php?panel=comments" class="sidebar-menu-item" data-panel="comments">
+          <i class="bi bi-chat-square-quote-fill"></i>
+          <span>Kiểm duyệt bình luận</span>
+        </a>
+        <a href="admin_dashboard.php?panel=ratings" class="sidebar-menu-item" data-panel="ratings">
+          <i class="bi bi-stars"></i>
+          <span>Đánh giá</span>
+        </a>
+        <a href="admin_dashboard.php?panel=user-requests" class="sidebar-menu-item" data-panel="user-requests">
+          <i class="bi bi-envelope-paper-fill"></i>
+          <span>Yêu cầu người dùng</span>
+          <?php if ($numAccountRequests > 0): ?>
+            <span class="badge bg-danger"><?php echo $numAccountRequests; ?></span>
+          <?php endif; ?>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Trang quản trị</div>
+        <a href="admin_users.php" class="sidebar-menu-item" data-section="users">
+          <i class="bi bi-people-gear"></i>
+          <span>Người dùng</span>
+        </a>
+        <a href="admin_verifications.php" class="sidebar-menu-item" data-section="verifications">
+          <i class="bi bi-mortarboard-fill"></i>
+          <span>Xác minh</span>
+        </a>
+        <a href="admin_posts.php" class="sidebar-menu-item active" data-section="posts">
+          <i class="bi bi-journal-text"></i>
+          <span>Bài viết</span>
+        </a>
+        <a href="admin_favorites.php" class="sidebar-menu-item" data-section="favorites">
+          <i class="bi bi-heart-fill"></i>
+          <span>Yêu thích</span>
+        </a>
+        <a href="admin_reports.php" class="sidebar-menu-item" data-section="reports">
+          <i class="bi bi-bar-chart-fill"></i>
+          <span>Thống kê</span>
+        </a>
+        <a href="admin_send_notification.php" class="sidebar-menu-item" data-section="notifications">
+          <i class="bi bi-megaphone-fill"></i>
+          <span>Thông báo</span>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Tài khoản</div>
+        <a href="ai_assistant.php" class="sidebar-menu-item" style="background:linear-gradient(135deg,rgba(14,165,233,0.1),rgba(139,92,246,0.1));border:1px solid rgba(14,165,233,0.2);border-radius:10px;margin-bottom:4px;">
+            <i class="bi bi-stars" style="color:#0ea5e9;"></i>
+            <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;">Trợ lý AI</span>
+            <span class="badge" style="background:linear-gradient(135deg,#0ea5e9,#7c3aed);font-size:.6rem;padding:2px 6px;border-radius:10px;color:#fff;">MỚI</span>
+        </a>
+        <a href="edit_profile.php" class="sidebar-menu-item" data-section="profile">
+          <i class="bi bi-person-badge-fill"></i>
+          <span>Hồ sơ</span>
+        </a>
+        <a href="logout.php" class="sidebar-menu-item" style="color: #f87171;">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Đăng xuất</span>
+        </a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Overlay for mobile -->
+  <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Main content -->
+  <main class="dashboard-main">
+    <div class="dashboard-topbar">
+      <div class="d-flex align-items-center">
+        <button class="mobile-menu-btn me-2" onclick="toggleSidebar()">
+          <i class="bi bi-list"></i>
+        </button>
+        <h1 class="topbar-title" id="page-title">Chi tiết bài viết</h1>
+      </div>
+      <div class="topbar-breadcrumb">
+        <a href="index.php"><i class="bi bi-house"></i> Trang chủ</a>
+        <span>/</span>
+        <span id="breadcrumb-current">Bài viết</span>
+      </div>
+    </div>
+    <div class="container-fluid py-4" style="flex:1; padding: 0 1.5rem;">
+<?php endif; ?>
 
 <div class="vp-page <?php echo $post['type'] === 'recruitment' ? 'vp-type-recruitment' : 'vp-type-application'; ?>">
     <div class="vp-container">
+        <div class="mb-3 no-print d-flex">
+            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 fw-semibold vp-btn-back-header" href="<?php echo htmlspecialchars($backUrl); ?>" style="border-radius: 12px; padding: 0.5rem 1.25rem; font-size: 0.95rem; transition: all 0.3s ease; border-color: #cbd5e1; color: #475569; text-decoration: none; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                <i class="bi bi-arrow-left"></i>
+                <?php if (stripos($backUrl, 'admin_reports.php') !== false): ?>
+                    Quay lại Thống kê
+                <?php else: ?>
+                    Quay lại danh sách
+                <?php endif; ?>
+            </a>
+        </div>
         <!-- Alerts -->
         <?php if ($favoriteStatus === 'added'): ?>
             <div class="vp-alert success"><i class="bi bi-check-circle-fill"></i> Đã lưu bài viết vào danh sách yêu thích.</div>
@@ -1897,29 +2220,66 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                     
                     <div class="vp-action-buttons">
                         <?php 
-                        // Kiểm tra sinh viên đã ứng tuyển chưa
-                        $hasApplied = false;
+                        // Kiểm tra trạng thái ứng tuyển của sinh viên
+                        $hasConfirmedAppt = false;
+                        $hasPendingApptOrApply = false;
                         if ($loggedIn && $currentUserRole === 'student') {
                             try {
-                                $checkApply = $pdo->prepare("SELECT COUNT(*) FROM messages WHERE sender_id = ? AND post_id = ? AND message LIKE 'Sinh viên ứng tuyển:%'");
-                                $checkApply->execute([$currentUserId, $postId]);
-                                $hasApplied = (int)$checkApply->fetchColumn() > 0;
+                                $patientId = (int)$post['user_id'];
+                                
+                                // 1. Kiểm tra xem có lịch hẹn đã xác nhận (confirmed) không
+                                $checkConfirmed = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE student_id = ? AND patient_id = ? AND status = 'confirmed'");
+                                $checkConfirmed->execute([$currentUserId, $patientId]);
+                                $hasConfirmedAppt = (int)$checkConfirmed->fetchColumn() > 0;
+                                
+                                // 2. Kiểm tra xem có lịch hẹn chờ duyệt (pending) không
+                                $checkPendingAppt = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE student_id = ? AND patient_id = ? AND status = 'pending'");
+                                $checkPendingAppt->execute([$currentUserId, $patientId]);
+                                $hasPendingAppt = (int)$checkPendingAppt->fetchColumn() > 0;
+                                
+                                // 3. Kiểm tra xem có tin nhắn ứng tuyển chưa được giải quyết bằng lịch hẹn mới hơn không
+                                $checkPendingApply = $pdo->prepare("
+                                    SELECT COUNT(*) FROM messages m 
+                                    WHERE m.sender_id = ? AND m.post_id = ? AND m.message LIKE 'Sinh viên ứng tuyển:%'
+                                    AND NOT EXISTS (
+                                        SELECT 1 FROM appointments a 
+                                        WHERE a.student_id = m.sender_id AND a.patient_id = ? AND a.created_at >= m.created_at
+                                    )
+                                ");
+                                $checkPendingApply->execute([$currentUserId, $postId, $patientId]);
+                                $hasPendingApply = (int)$checkPendingApply->fetchColumn() > 0;
+                                
+                                $hasPendingApptOrApply = ($hasPendingAppt || $hasPendingApply);
                             } catch (Throwable $e) {}
                         }
                         ?>
                         
                         <?php if ($loggedIn && !$isOwner): ?>
-                            <?php if ($pst === 'taken'): ?>
-                                <button class="vp-btn vp-btn-disabled" disabled><i class="bi bi-check-circle"></i> Đã có người nhận</button>
+                            <?php if (in_array($pst, ['taken', 'closed', 'inactive'])): ?>
+                                <button class="vp-btn vp-btn-disabled" disabled>
+                                    <i class="bi bi-check-circle"></i> 
+                                    <?php 
+                                    if ($pst === 'taken') echo 'Đã có người nhận';
+                                    elseif ($pst === 'closed') echo 'Tin đã đóng';
+                                    else echo 'Tin không hoạt động';
+                                    ?>
+                                </button>
                             <?php elseif ($isPatientViewingPatient): ?>
                                 <span class="vp-btn vp-btn-disabled"><i class="bi bi-eye"></i> Chỉ xem</span>
                             <?php elseif ($needsVerification): ?>
                                 <a class="vp-btn vp-btn-primary" href="request_verification.php"><i class="bi bi-shield-check"></i> Xin xác thực để liên hệ</a>
                             <?php else: ?>
                                 <?php if ($currentUserRole === 'student'): ?>
-                                    <?php if ($hasApplied): ?>
+                                    <?php if ($hasConfirmedAppt): ?>
+                                        <button class="vp-btn vp-btn-disabled" disabled>
+                                            <i class="bi bi-calendar-check"></i> Đang có lịch hẹn
+                                        </button>
+                                    <?php elseif ($hasPendingApptOrApply): ?>
                                         <button class="vp-btn vp-btn-disabled" disabled>
                                             <i class="bi bi-check2-circle"></i> Đã ứng tuyển
+                                        </button>
+                                        <button type="button" class="vp-btn vp-btn-danger-outline" onclick="withdrawApply(<?php echo $postId; ?>)">
+                                            <i class="bi bi-x-circle"></i> Hủy ứng tuyển
                                         </button>
                                     <?php else: ?>
                                         <button type="button" class="vp-btn vp-btn-primary" onclick="showApplyModal(<?php echo $postId; ?>, '<?php echo htmlspecialchars(addslashes($post['title'])); ?>')">
@@ -1928,7 +2288,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <a class="vp-btn vp-btn-outline" href="chat.php?user_id=<?php echo (int)$post['user_id']; ?>">
+                                <a class="vp-btn vp-btn-outline" href="chat.php?user_id=<?php echo (int)$post['user_id']; ?>" onclick="if(window.parent && typeof window.parent.openDirectChat === 'function') { window.parent.openDirectChat(<?php echo (int)$post['user_id']; ?>); return false; }">
                                     <i class="bi bi-chat-dots-fill"></i> Liên hệ
                                 </a>
                             <?php endif; ?>
@@ -1953,9 +2313,6 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                             </a>
                         <?php endif; ?>
                         
-                        <a class="vp-btn vp-btn-outline" href="index.php#posts">
-                            <i class="bi bi-arrow-left"></i> Quay lại danh sách
-                        </a>
                     </div>
                 </div>
 
@@ -1999,18 +2356,6 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                             </div>
                         </div>
                     </div>
-                    <div class="vp-rec-author-stats">
-                        <div class="vp-rec-author-stat-row">
-                            <span>Tỉ lệ phản hồi:</span>
-                            <span class="vp-rec-author-stat-value text-success">95%</span>
-                        </div>
-                        <div class="vp-rec-author-stat-row">
-                            <span>Xác thực danh tính:</span>
-                            <span class="vp-rec-author-verified-badge">
-                                <i class="bi bi-patch-check-fill"></i> Đã xác minh
-                            </span>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Similar Postings Sidebar list -->
@@ -2020,42 +2365,10 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                     </div>
                     <div class="vp-rec-similar-list">
                         <?php if (empty($similarPosts)): ?>
-                            <a href="#" class="vp-rec-similar-item">
-                                <div class="vp-rec-similar-avatar">
-                                    <span style="background:#eff6ff;color:#3b82f6;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:0.8rem;">ĐD</span>
-                                </div>
-                                <div class="vp-rec-similar-info">
-                                    <div class="vp-rec-similar-name">Điều dưỡng chăm sóc tại gia</div>
-                                    <div class="vp-rec-similar-meta">
-                                        <span>Quận 3</span>
-                                        <span class="text-success font-weight-bold">70K/giờ</span>
-                                    </div>
-                                </div>
-                            </a>
-                            <a href="#" class="vp-rec-similar-item">
-                                <div class="vp-rec-similar-avatar">
-                                    <span style="background:#ecfdf5;color:#10b981;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:0.8rem;">PH</span>
-                                </div>
-                                <div class="vp-rec-similar-info">
-                                    <div class="vp-rec-similar-name">Hỗ trợ phục hồi chức năng</div>
-                                    <div class="vp-rec-similar-meta">
-                                        <span>Quận 7</span>
-                                        <span class="text-success font-weight-bold">85K/giờ</span>
-                                    </div>
-                                </div>
-                            </a>
-                            <a href="#" class="vp-rec-similar-item">
-                                <div class="vp-rec-similar-avatar">
-                                    <span style="background:#fee2e2;color:#ef4444;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:0.8rem;">SV</span>
-                                </div>
-                                <div class="vp-rec-similar-info">
-                                    <div class="vp-rec-similar-name">Sinh viên Y trực đêm</div>
-                                    <div class="vp-rec-similar-meta">
-                                        <span>Bình Thạnh</span>
-                                        <span class="text-success font-weight-bold">60K/giờ</span>
-                                    </div>
-                                </div>
-                            </a>
+                            <div style="padding: 1.5rem 1rem; text-align: center; color: var(--vp-text-muted); font-size: 0.9rem; background: #fff; border-radius: 12px;">
+                                <i class="bi bi-info-circle" style="font-size: 1.2rem; display: block; margin-bottom: 0.5rem; color: #94a3b8;"></i>
+                                Chưa có tin tuyển dụng tương tự nào khác.
+                            </div>
                         <?php else: ?>
                             <?php foreach ($similarPosts as $simPost): ?>
                                 <a href="view_post.php?id=<?php echo $simPost['id']; ?>" class="vp-rec-similar-item">
@@ -2226,9 +2539,15 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                 <!-- Quick actions card -->
                 <div class="vp-app-quick-actions">
                     <?php if ($loggedIn && !$isOwner): ?>
-                        <a class="vp-quick-btn apply" href="chat.php?user_id=<?php echo (int)$post['user_id']; ?>">
-                            <i class="bi bi-chat-dots"></i> Liên hệ / Ứng tuyển
-                        </a>
+                        <?php if (in_array($pst, ['taken', 'closed', 'inactive'])): ?>
+                            <button class="vp-quick-btn apply" disabled style="opacity: 0.6; cursor: not-allowed; background: #cbd5e1; color: #64748b; border: none;">
+                                <i class="bi bi-x-circle"></i> Tin đã đóng / Đã nhận
+                            </button>
+                        <?php else: ?>
+                            <a class="vp-quick-btn apply" href="chat.php?user_id=<?php echo (int)$post['user_id']; ?>" onclick="if(window.parent && typeof window.parent.openDirectChat === 'function') { window.parent.openDirectChat(<?php echo (int)$post['user_id']; ?>); return false; }">
+                                <i class="bi bi-chat-dots"></i> Liên hệ / Ứng tuyển
+                            </a>
+                        <?php endif; ?>
                         
                         <form method="post" action="toggle_favorite.php" style="margin:0;">
                             <input type="hidden" name="post_id" value="<?php echo (int)$postId; ?>">
@@ -2250,10 +2569,6 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                             <i class="bi bi-pencil-fill"></i> Chỉnh sửa tin ứng tuyển
                         </a>
                     <?php endif; ?>
-                    
-                    <a class="vp-quick-btn back" href="index.php#posts">
-                        <i class="bi bi-arrow-left"></i> Quay lại danh sách
-                    </a>
                 </div>
 
                 <!-- Contact Info & Price Card -->
@@ -2363,8 +2678,70 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
 
                 <!-- Evidence Documents Section -->
                 <?php 
-                $showCardImg = ($post['type'] === 'application' && !empty($post['card_image']) && file_exists(__DIR__ . '/' . $post['card_image']));
-                $showEvidenceImg = (!empty($post['evidence_image']) && file_exists(__DIR__ . '/' . $post['evidence_image']));
+                $showCardImg = false;
+                $showEvidenceImg = false;
+                $cardImgPath = '';
+                $evidenceImgPath = '';
+
+                if ($post['type'] === 'application') {
+                    $authorId = (int)$post['user_id'];
+                    $vDocs = null;
+                    try {
+                        // Lấy từ bảng verifications
+                        $vStmt = $pdo->prepare('SELECT document_card, document_internship, created_at FROM verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1');
+                        $vStmt->execute([$authorId]);
+                        $dbVDocs = $vStmt->fetch(PDO::FETCH_ASSOC);
+
+                        // Lấy từ bảng posting_requests
+                        $pReqStmt = $pdo->prepare('SELECT document_card, document_internship, created_at FROM posting_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1');
+                        $pReqStmt->execute([$authorId]);
+                        $pReq = $pReqStmt->fetch(PDO::FETCH_ASSOC);
+
+                        // So sánh thời gian để lấy bản ghi mới nhất
+                        if ($dbVDocs && $pReq) {
+                            $vTime = !empty($dbVDocs['created_at']) ? strtotime($dbVDocs['created_at']) : 0;
+                            $pTime = !empty($pReq['created_at']) ? strtotime($pReq['created_at']) : 0;
+                            if ($pTime > $vTime) {
+                                $vDocs = $pReq;
+                            } else {
+                                $vDocs = $dbVDocs;
+                            }
+                        } elseif ($dbVDocs) {
+                            $vDocs = $dbVDocs;
+                        } elseif ($pReq) {
+                            $vDocs = $pReq;
+                        }
+                    } catch (Throwable $e) {
+                        error_log('Fetch verification documents in view_post failed: ' . $e->getMessage());
+                    }
+
+                    if ($vDocs) {
+                        if (!empty($vDocs['document_card'])) {
+                            $resolvedCard = find_upload($vDocs['document_card']);
+                            if ($resolvedCard && file_exists(__DIR__ . '/' . $resolvedCard)) {
+                                $showCardImg = true;
+                                $cardImgPath = public_url_for($resolvedCard);
+                            }
+                        }
+                        if (!empty($vDocs['document_internship'])) {
+                            $resolvedIntern = find_upload($vDocs['document_internship']);
+                            if ($resolvedIntern && file_exists(__DIR__ . '/' . $resolvedIntern)) {
+                                $showEvidenceImg = true;
+                                $evidenceImgPath = public_url_for($resolvedIntern);
+                            }
+                        }
+                    }
+                }
+
+                // Fallback về trường dữ liệu riêng của bài đăng nếu không tìm thấy giấy tờ xác thực
+                if (!$showCardImg && !empty($post['card_image']) && file_exists(__DIR__ . '/' . $post['card_image'])) {
+                    $showCardImg = true;
+                    $cardImgPath = public_url_for($post['card_image']);
+                }
+                if (!$showEvidenceImg && !empty($post['evidence_image']) && file_exists(__DIR__ . '/' . $post['evidence_image'])) {
+                    $showEvidenceImg = true;
+                    $evidenceImgPath = public_url_for($post['evidence_image']);
+                }
                 ?>
                 <?php if ($showCardImg || $showEvidenceImg): ?>
                 <div class="vp-card" style="border-color: var(--vp-success-border);">
@@ -2383,7 +2760,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                                             <div style="font-size: 0.75rem; color: #64748b;">Ảnh thẻ sinh viên Y khoa đối chiếu chính chủ</div>
                                         </div>
                                     </div>
-                                    <button class="btn btn-sm btn-primary" onclick="openLightbox('<?php echo htmlspecialchars($post['card_image']); ?>')" style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.4rem 1rem; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border: none;">
+                                    <button class="btn btn-sm btn-primary" onclick="openLightbox('<?php echo htmlspecialchars($cardImgPath); ?>')" style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.4rem 1rem; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border: none;">
                                         <i class="bi bi-eye-fill me-1"></i> Xem tài liệu
                                     </button>
                                 </div>
@@ -2398,7 +2775,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                                             <div style="font-size: 0.75rem; color: #64748b;"><?php echo !empty($post['evidence_description']) ? htmlspecialchars($post['evidence_description']) : 'Ảnh chụp chứng nhận năng lực hoặc bằng cấp liên quan'; ?></div>
                                         </div>
                                     </div>
-                                    <button class="btn btn-sm btn-primary" onclick="openLightbox('<?php echo htmlspecialchars($post['evidence_image']); ?>')" style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.4rem 1rem; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border: none;">
+                                    <button class="btn btn-sm btn-primary" onclick="openLightbox('<?php echo htmlspecialchars($evidenceImgPath); ?>')" style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.4rem 1rem; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border: none;">
                                         <i class="bi bi-eye-fill me-1"></i> Xem tài liệu
                                     </button>
                                 </div>
@@ -2478,14 +2855,14 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
             </div>
             
             <div class="vp-comment-form">
-                <?php if ($loggedIn): ?>
+                <?php if ($loggedIn && !$isAdmin): ?>
                     <form method="post" action="add_comment.php">
                         <input type="hidden" name="post_id" value="<?php echo (int)$postId; ?>">
                         <label><i class="bi bi-pencil-square"></i> Viết bình luận</label>
                         <textarea name="comment" placeholder="Nhập nội dung bình luận..."></textarea>
                         <button type="submit" class="btn-submit"><i class="bi bi-send"></i> Gửi bình luận</button>
                     </form>
-                <?php else: ?>
+                <?php elseif (!$loggedIn): ?>
                     <div class="vp-login-prompt">
                         <i class="bi bi-box-arrow-in-right"></i> Hãy <a href="login.php">đăng nhập</a> để bình luận.
                     </div>
@@ -2753,6 +3130,33 @@ function submitApply() {
     });
 }
 
+function withdrawApply(postId) {
+    if (!confirm('Bạn có chắc chắn muốn hủy ứng tuyển cho tin tuyển dụng này?')) {
+        return;
+    }
+    
+    fetch('api/withdraw_apply.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'post_id=' + postId
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert(data.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Có lỗi xảy ra. Vui lòng thử lại.');
+    });
+}
+
 // Close modal when clicking outside
 document.addEventListener('DOMContentLoaded', function() {
     const overlay = document.getElementById('applyModalOverlay');
@@ -2769,7 +3173,13 @@ document.addEventListener('DOMContentLoaded', function() {
 function openLightbox(imgUrl) {
     const overlay = document.getElementById('lightboxOverlay');
     const img = document.getElementById('lightboxImg');
+    const downloadBtn = document.getElementById('lightboxDownloadBtn');
     img.src = imgUrl;
+    if (downloadBtn) {
+        downloadBtn.href = imgUrl;
+        const filename = imgUrl.substring(imgUrl.lastIndexOf('/') + 1);
+        downloadBtn.setAttribute('download', filename);
+    }
     overlay.classList.add('show');
     document.body.style.overflow = 'hidden';
 }
@@ -2828,6 +3238,9 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- Lightbox Modal for Evidence Images -->
 <div id="lightboxOverlay" class="vp-lightbox-overlay" onclick="closeLightbox()">
     <div class="vp-lightbox-container" onclick="event.stopPropagation()">
+        <a id="lightboxDownloadBtn" href="" download class="vp-lightbox-download">
+            <i class="bi bi-download"></i> Tải ảnh về
+        </a>
         <button type="button" class="vp-lightbox-close" onclick="closeLightbox()">
             <i class="bi bi-x-lg"></i>
         </button>
@@ -2924,5 +3337,41 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
     </div>
 </div>
+
+<?php if ($isAdmin && !$isEmbed): ?>
+    </div>
+  </main>
+</div>
+<script>
+  function toggleSidebar() {
+    var sidebar = document.querySelector('.dashboard-sidebar');
+    var overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) sidebar.classList.toggle('show');
+    if (overlay) overlay.classList.toggle('show');
+  }
+
+  function closeSidebar() {
+    var sidebar = document.querySelector('.dashboard-sidebar');
+    var overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) sidebar.classList.remove('show');
+    if (overlay) overlay.classList.remove('show');
+  }
+</script>
+<?php endif; ?>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const backBtns = document.querySelectorAll('.vp-btn-outline, .vp-quick-btn.back, .vp-btn-back-header');
+    backBtns.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            // Nếu đang chạy trong Iframe của Dashboard
+            if (window.parent && typeof window.parent.closePostViewInDashboard === 'function') {
+                e.preventDefault();
+                window.parent.closePostViewInDashboard();
+            }
+        });
+    });
+});
+</script>
 
 <?php require_once 'footer.php'; ?>

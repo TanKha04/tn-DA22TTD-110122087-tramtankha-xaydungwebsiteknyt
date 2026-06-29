@@ -12,11 +12,23 @@ try {
             `user_id` INT NOT NULL,
             `request_type` VARCHAR(50) NOT NULL,
             `details` TEXT NOT NULL,
+            `document_card` VARCHAR(255) DEFAULT NULL,
+            `document_internship` VARCHAR(255) DEFAULT NULL,
             `status` VARCHAR(20) DEFAULT 'pending',
             `admin_note` TEXT DEFAULT NULL,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             `processed_at` TIMESTAMP NULL DEFAULT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    } else {
+        // Kiểm tra và bổ sung cột nếu thiếu
+        $checkColCard = $pdo->query("SHOW COLUMNS FROM `account_requests` LIKE 'document_card'")->rowCount() > 0;
+        if (!$checkColCard) {
+            $pdo->exec("ALTER TABLE `account_requests` ADD COLUMN `document_card` VARCHAR(255) DEFAULT NULL;");
+        }
+        $checkColIntern = $pdo->query("SHOW COLUMNS FROM `account_requests` LIKE 'document_internship'")->rowCount() > 0;
+        if (!$checkColIntern) {
+            $pdo->exec("ALTER TABLE `account_requests` ADD COLUMN `document_internship` VARCHAR(255) DEFAULT NULL;");
+        }
     }
 } catch (PDOException $e) {
     error_log('Account request migrate failed: ' . $e->getMessage());
@@ -25,29 +37,91 @@ try {
 $allowedTypes = [
     'delete_account' => 'Yêu cầu xóa tài khoản',
     'update_info' => 'Chỉnh sửa thông tin sai',
-    'other' => 'Khác'
 ];
+if (isset($_SESSION['role']) && $_SESSION['role'] === 'student') {
+    $allowedTypes['update_credentials'] = 'Cập nhật ảnh minh chứng/giấy tờ mới';
+}
+$allowedTypes['other'] = 'Khác';
 
 $successMessage = '';
 $errorMessage = '';
 
+function handle_support_upload(string $fieldName, string $prefix): ?string {
+    if (empty($_FILES[$fieldName]['name'])) {
+        return null;
+    }
+
+    if ($_FILES[$fieldName]['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Tải tệp lên thất bại.');
+    }
+
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+    $detectedType = null;
+    if (function_exists('mime_content_type')) {
+        $detectedType = mime_content_type($_FILES[$fieldName]['tmp_name']);
+    }
+    if (!$detectedType && isset($_FILES[$fieldName]['type'])) {
+        $detectedType = $_FILES[$fieldName]['type'];
+    }
+
+    if ($detectedType && !in_array($detectedType, $allowedTypes, true)) {
+        throw new RuntimeException('Chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP.');
+    }
+
+    if ($_FILES[$fieldName]['size'] > 10 * 1024 * 1024) {
+        throw new RuntimeException('Mỗi ảnh tối đa 10MB.');
+    }
+
+    $targetDir = __DIR__ . '/uploads/verification_docs';
+    if (!is_dir($targetDir)) {
+        mkdir($targetDir, 0777, true);
+    }
+
+    $ext = strtolower(pathinfo($_FILES[$fieldName]['name'], PATHINFO_EXTENSION) ?: 'jpg');
+    $fileName = $prefix . '_req_' . $_SESSION['user_id'] . '_' . time() . '.' . $ext;
+    $targetPath = $targetDir . '/' . $fileName;
+
+    if (!move_uploaded_file($_FILES[$fieldName]['tmp_name'], $targetPath)) {
+        throw new RuntimeException('Không thể lưu tệp tải lên.');
+    }
+
+    return 'uploads/verification_docs/' . $fileName;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $type = $_POST['request_type'] ?? '';
     $details = trim($_POST['details'] ?? '');
+    $cardPath = null;
+    $internPath = null;
 
     if (!array_key_exists($type, $allowedTypes)) {
         $errorMessage = 'Loại yêu cầu không hợp lệ.';
     } elseif (!$details) {
         $errorMessage = 'Vui lòng mô tả rõ nhu cầu của bạn.';
+    } else {
+        try {
+            if ($type === 'update_credentials') {
+                $cardPath = handle_support_upload('document_card', 'card');
+                $internPath = handle_support_upload('document_internship', 'internship');
+                
+                if (!$cardPath && !$internPath) {
+                    throw new RuntimeException('Vui lòng tải lên ít nhất một tài liệu minh chứng mới.');
+                }
+            }
+        } catch (Throwable $e) {
+            $errorMessage = $e->getMessage();
+        }
     }
 
     if (!$errorMessage) {
         try {
-            $stmt = $pdo->prepare('INSERT INTO account_requests (user_id, request_type, details) VALUES (?, ?, ?)');
+            $stmt = $pdo->prepare('INSERT INTO account_requests (user_id, request_type, details, document_card, document_internship) VALUES (?, ?, ?, ?, ?)');
             $stmt->execute([
                 $_SESSION['user_id'],
                 $type,
-                $details
+                $details,
+                $cardPath,
+                $internPath
             ]);
             $successMessage = 'Đã gửi yêu cầu thành công. Quản trị viên sẽ xử lý và phản hồi trong thời gian sớm nhất.';
         } catch (PDOException $e) {
@@ -60,6 +134,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     `user_id` INT NOT NULL,
                     `request_type` VARCHAR(50) NOT NULL,
                     `details` TEXT NOT NULL,
+                    `document_card` VARCHAR(255) DEFAULT NULL,
+                    `document_internship` VARCHAR(255) DEFAULT NULL,
                     `status` VARCHAR(20) DEFAULT 'pending',
                     `admin_note` TEXT DEFAULT NULL,
                     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -67,11 +143,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
                 
                 // Thử insert lại
-                $stmt = $pdo->prepare('INSERT INTO account_requests (user_id, request_type, details) VALUES (?, ?, ?)');
+                $stmt = $pdo->prepare('INSERT INTO account_requests (user_id, request_type, details, document_card, document_internship) VALUES (?, ?, ?, ?, ?)');
                 $stmt->execute([
                     $_SESSION['user_id'],
                     $type,
-                    $details
+                    $details,
+                    $cardPath,
+                    $internPath
                 ]);
                 $successMessage = 'Đã gửi yêu cầu thành công. Quản trị viên sẽ xử lý và phản hồi trong thời gian sớm nhất.';
             } catch (PDOException $e2) {
@@ -710,7 +788,7 @@ if (!$isEmbed) {
                     </div>
                 <?php endif; ?>
 
-                <form method="post" class="request-form">
+                <form method="post" enctype="multipart/form-data" class="request-form">
                     <div class="form-group">
                         <label>
                             <i class="bi bi-list-ul"></i>
@@ -723,6 +801,46 @@ if (!$isEmbed) {
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    
+                    <!-- File upload section for credentials update -->
+                    <div id="credential-uploads" style="display: none; border: 2px dashed #3b82f6; border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem; background: #f0f9ff;">
+                        <h6 style="font-weight: 700; color: #1e3a8a; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="bi bi-file-earmark-arrow-up"></i> Tải lên tài liệu minh chứng mới</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <div class="form-group mb-0">
+                                    <label class="mb-2"><i class="bi bi-card-image"></i> Ảnh thẻ sinh viên mới</label>
+                                    <input type="file" name="document_card" accept="image/*" class="form-control">
+                                    <div class="form-hint" style="font-size:0.75rem;"><i class="bi bi-info-circle"></i> JPG, PNG, WEBP (Tối đa 10MB)</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-group mb-0">
+                                    <label class="mb-2"><i class="bi bi-file-earmark-medical"></i> Chứng chỉ / Giấy xác nhận mới</label>
+                                    <input type="file" name="document_internship" accept="image/*" class="form-control">
+                                    <div class="form-hint" style="font-size:0.75rem;"><i class="bi bi-info-circle"></i> JPG, PNG, WEBP (Tối đa 10MB)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const select = document.querySelector('select[name="request_type"]');
+                        const uploadDiv = document.getElementById('credential-uploads');
+                        
+                        function toggleUploads() {
+                            if (select.value === 'update_credentials') {
+                                uploadDiv.style.display = 'block';
+                            } else {
+                                uploadDiv.style.display = 'none';
+                            }
+                        }
+                        
+                        select.addEventListener('change', toggleUploads);
+                        toggleUploads(); // Run on init
+                    });
+                    </script>
+
                     <div class="form-group">
                         <label>
                             <i class="bi bi-text-left"></i>
@@ -738,9 +856,11 @@ if (!$isEmbed) {
                         <button type="submit" class="btn-submit">
                             <i class="bi bi-send"></i> Gửi yêu cầu
                         </button>
+                        <?php if (!$isEmbed): ?>
                         <a href="<?php echo $_SESSION['role'] === 'patient' ? 'dashboard_patient.php' : 'dashboard_student.php'; ?>" class="btn-back">
                             <i class="bi bi-arrow-left"></i> Quay lại bảng điều khiển
                         </a>
+                        <?php endif; ?>
                     </div>
                 </form>
 
@@ -761,6 +881,9 @@ if (!$isEmbed) {
                                     } elseif ($item['request_type'] === 'update_info') {
                                         $typeIcon = 'update';
                                         $typeIconClass = 'bi bi-pencil-square';
+                                    } elseif ($item['request_type'] === 'update_credentials') {
+                                        $typeIcon = 'update';
+                                        $typeIconClass = 'bi bi-file-earmark-medical';
                                     }
                                 ?>
                                 <div class="history-item">
@@ -780,6 +903,18 @@ if (!$isEmbed) {
                                     </div>
                                     <div class="history-item-content">
                                         <?php echo nl2br(htmlspecialchars($item['details'])); ?>
+                                        
+                                        <?php if (!empty($item['document_card']) || !empty($item['document_internship'])): ?>
+                                            <div class="uploaded-files-preview mt-2" style="display: flex; gap: 10px; font-size: 0.8rem; background: #e0f2fe; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid #bae6fd;">
+                                                <span style="font-weight:700; color:#0369a1;"><i class="bi bi-paperclip"></i> Tệp đính kèm:</span>
+                                                <?php if (!empty($item['document_card'])): ?>
+                                                    <a href="<?php echo htmlspecialchars(public_url_for($item['document_card'])); ?>" target="_blank" style="color: #0284c7; text-decoration: underline; font-weight: 600;"><i class="bi bi-image"></i> Ảnh thẻ mới</a>
+                                                <?php endif; ?>
+                                                <?php if (!empty($item['document_internship'])): ?>
+                                                    <a href="<?php echo htmlspecialchars(public_url_for($item['document_internship'])); ?>" target="_blank" style="color: #0d9488; text-decoration: underline; font-weight: 600; margin-left: 5px;"><i class="bi bi-file-earmark-medical"></i> Chứng chỉ mới</a>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="history-item-footer">
                                         <?php if (!empty($item['admin_note'])): ?>

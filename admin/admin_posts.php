@@ -2,6 +2,18 @@
 require_once 'config.php';
 require_admin();
 
+// Additional counts for the sidebar menu
+try {
+    $numPendingVerifications = (int)$pdo->query("SELECT COUNT(*) FROM verifications WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {
+    $numPendingVerifications = 0;
+}
+try {
+    $numAccountRequests = (int)$pdo->query("SELECT COUNT(*) FROM account_requests WHERE status='pending'")->fetchColumn();
+} catch (Throwable $e) {
+    $numAccountRequests = 0;
+}
+
 $createType = trim($_GET['create'] ?? '');
 if (!in_array($createType, ['recruitment', 'application'], true)) {
     $createType = '';
@@ -107,8 +119,132 @@ try {
 
 // Xử lý embed mode (khi mở trong iframe)
 $isEmbed = isset($_GET['embed']) && $_GET['embed'] == '1';
+$fromReports = isset($_GET['from']) && $_GET['from'] === 'reports';
 if (!$isEmbed) {
     require_once 'header.php';
+    echo '<link rel="stylesheet" href="assets/css/dashboard-sidebar.css?v=' . time() . '">';
+    echo '<style>
+      .premium-navbar { display: none !important; }
+      body { padding-top: 0 !important; margin: 0 !important; }
+      html, body { margin: 0 !important; padding: 0 !important; }
+      .dashboard-container, .container-wide { padding: 0 !important; margin: 0 !important; max-width: 100% !important; width: 100% !important; }
+      .dashboard-layout { min-height: 100vh !important; margin: 0 !important; }
+      .dashboard-main { margin-top: 0 !important; padding-top: 0 !important; }
+      body > .dashboard-layout { margin-top: 0 !important; padding-top: 0 !important; }
+      .container.py-4 { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      footer, .footer, .bg-light.text-muted { display: none !important; }
+    </style>';
+    echo '<div class="dashboard-layout">
+      <!-- Sidebar -->
+      <aside class="dashboard-sidebar">
+        <div class="sidebar-header">
+          <a href="index.php" class="sidebar-brand">
+            <div class="sidebar-brand-icon">
+              <img src="ảnh/logo web.jpg" alt="Logo Kết nối Y tế" class="sidebar-logo-img">
+            </div>
+            <span>Kết nối Y tế</span>
+          </a>
+        </div>
+        <nav class="sidebar-menu">
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tổng quan</div>
+            <a href="admin_dashboard.php" class="sidebar-menu-item" data-section="welcome">
+              <i class="bi bi-grid-1x2-fill"></i>
+              <span>Bảng điều khiển</span>
+            </a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tổng hợp</div>
+            <a href="admin_dashboard.php?panel=approvals" class="sidebar-menu-item" data-panel="approvals">
+              <i class="bi bi-clock-history"></i>
+              <span>Lịch sử xét duyệt</span>
+            </a>
+            <a href="admin_dashboard.php?panel=verify-requests" class="sidebar-menu-item" data-panel="verify-requests">
+              <i class="bi bi-mortarboard-fill"></i>
+              <span>Yêu cầu xác thực</span>' . 
+              ($numPendingVerifications > 0 ? ' <span class="badge bg-success">' . $numPendingVerifications . '</span>' : '') . 
+            '</a>
+            <a href="admin_dashboard.php?panel=new-users" class="sidebar-menu-item" data-panel="new-users">
+              <i class="bi bi-person-lines-fill"></i>
+              <span>Người dùng mới</span>
+            </a>
+            <a href="admin_dashboard.php?panel=comments" class="sidebar-menu-item" data-panel="comments">
+              <i class="bi bi-chat-square-quote-fill"></i>
+              <span>Kiểm duyệt bình luận</span>
+            </a>
+            <a href="admin_dashboard.php?panel=ratings" class="sidebar-menu-item" data-panel="ratings">
+              <i class="bi bi-stars"></i>
+              <span>Đánh giá</span>
+            </a>
+            <a href="admin_dashboard.php?panel=user-requests" class="sidebar-menu-item" data-panel="user-requests">
+              <i class="bi bi-envelope-paper-fill"></i>
+              <span>Yêu cầu người dùng</span>' . 
+              ($numAccountRequests > 0 ? ' <span class="badge bg-danger">' . $numAccountRequests . '</span>' : '') . 
+            '</a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Trang quản trị</div>
+            <a href="admin_users.php" class="sidebar-menu-item" data-section="users">
+              <i class="bi bi-people-gear"></i>
+              <span>Người dùng</span>
+            </a>
+            <a href="admin_verifications.php" class="sidebar-menu-item" data-section="verifications">
+              <i class="bi bi-mortarboard-fill"></i>
+              <span>Xác minh</span>
+            </a>
+            <a href="admin_posts.php" class="sidebar-menu-item active" data-section="posts">
+              <i class="bi bi-journal-text"></i>
+              <span>Bài viết</span>
+            </a>
+            <a href="admin_favorites.php" class="sidebar-menu-item" data-section="favorites">
+              <i class="bi bi-heart-fill"></i>
+              <span>Yêu thích</span>
+            </a>
+            <a href="admin_reports.php" class="sidebar-menu-item" data-section="reports">
+              <i class="bi bi-bar-chart-fill"></i>
+              <span>Thống kê</span>
+            </a>
+            <a href="admin_send_notification.php" class="sidebar-menu-item" data-section="notifications">
+              <i class="bi bi-megaphone-fill"></i>
+              <span>Thông báo</span>
+            </a>
+          </div>
+          <div class="sidebar-menu-section">
+            <div class="sidebar-menu-title">Tài khoản</div>
+            <a href="ai_assistant.php" class="sidebar-menu-item" style="background:linear-gradient(135deg,rgba(14,165,233,0.1),rgba(139,92,246,0.1));border:1px solid rgba(14,165,233,0.2);border-radius:10px;margin-bottom:4px;">
+                <i class="bi bi-stars" style="color:#0ea5e9;"></i>
+                <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;">Trợ lý AI</span>
+                <span class="badge" style="background:linear-gradient(135deg,#0ea5e9,#7c3aed);font-size:.6rem;padding:2px 6px;border-radius:10px;color:#fff;">MỚI</span>
+            </a>
+            <a href="edit_profile.php" class="sidebar-menu-item" data-section="profile">
+              <i class="bi bi-person-badge-fill"></i>
+              <span>Hồ sơ</span>
+            </a>
+            <a href="logout.php" class="sidebar-menu-item" style="color: #f87171;">
+              <i class="bi bi-box-arrow-right"></i>
+              <span>Đăng xuất</span>
+            </a>
+          </div>
+        </nav>
+      </aside>
+      <!-- Overlay for mobile -->
+      <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+      <!-- Main content -->
+      <main class="dashboard-main">
+        <div class="dashboard-topbar">
+          <div class="d-flex align-items-center">
+            <button class="mobile-menu-btn me-2" onclick="toggleSidebar()">
+              <i class="bi bi-list"></i>
+            </button>
+            <h1 class="topbar-title" id="page-title">Bài viết</h1>
+          </div>
+          <div class="topbar-breadcrumb">
+            <a href="index.php"><i class="bi bi-house"></i> Trang chủ</a>
+            <span>/</span>
+            <span id="breadcrumb-current">Quản trị viên</span>
+          </div>
+        </div>
+        <div class="dashboard-content" style="padding: 1.5rem;">';
 } else {
     echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Quản lý bài viết</title>';
     echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">';
@@ -130,14 +266,32 @@ if (!$isEmbed) {
             </div>
         </div>
         <div class="header-actions">
-            <?php if ($isEmbed): ?>
-            <a href="admin_posts.php?embed=1" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
-            <a href="admin_posts.php?create=recruitment&embed=1#create-post" class="btn-header-action btn-success-header"><i class="bi bi-megaphone-fill"></i><span>Đăng tin tuyển</span></a>
-            <a href="admin_posts.php?create=application&embed=1#create-post" class="btn-header-action btn-primary-header"><i class="bi bi-person-badge-fill"></i><span>Đăng tin ứng tuyển</span></a>
+            <?php if ($fromReports): ?>
+                <?php if ($createType !== ''): ?>
+                    <a href="admin_posts.php?from=reports<?php echo $isEmbed ? '&embed=1' : ''; ?>" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+                <?php else: ?>
+                    <a href="admin_reports.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+                <?php endif; ?>
             <?php else: ?>
-            <a href="admin.php" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
-            <a href="admin_posts.php?create=recruitment#create-post" class="btn-header-action btn-success-header"><i class="bi bi-megaphone-fill"></i><span>Đăng tin tuyển</span></a>
-            <a href="admin_posts.php?create=application#create-post" class="btn-header-action btn-primary-header"><i class="bi bi-person-badge-fill"></i><span>Đăng tin ứng tuyển</span></a>
+                <?php if ($isEmbed): ?>
+                    <?php if ($createType !== ''): ?>
+                        <a href="admin_posts.php?embed=1" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <?php if ($createType !== ''): ?>
+                        <a href="admin_posts.php" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+                    <?php else: ?>
+                        <a href="admin.php" class="btn-header-action btn-back-header"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+                    <?php endif; ?>
+                <?php endif; ?>
+            <?php endif; ?>
+            
+            <?php if ($isEmbed): ?>
+                <a href="admin_posts.php?create=recruitment<?php echo $fromReports ? '&from=reports' : ''; ?>&embed=1#create-post" class="btn-header-action btn-success-header"><i class="bi bi-megaphone-fill"></i><span>Đăng tin tuyển</span></a>
+                <a href="admin_posts.php?create=application<?php echo $fromReports ? '&from=reports' : ''; ?>&embed=1#create-post" class="btn-header-action btn-primary-header"><i class="bi bi-person-badge-fill"></i><span>Đăng tin ứng tuyển</span></a>
+            <?php else: ?>
+                <a href="admin_posts.php?create=recruitment<?php echo $fromReports ? '&from=reports' : ''; ?>#create-post" class="btn-header-action btn-success-header"><i class="bi bi-megaphone-fill"></i><span>Đăng tin tuyển</span></a>
+                <a href="admin_posts.php?create=application<?php echo $fromReports ? '&from=reports' : ''; ?>#create-post" class="btn-header-action btn-primary-header"><i class="bi bi-person-badge-fill"></i><span>Đăng tin ứng tuyển</span></a>
             <?php endif; ?>
         </div>
     </div>
@@ -166,7 +320,7 @@ if (!$isEmbed) {
                 <p>Điền thông tin bên dưới để tạo bài viết mới</p>
             </div>
         </div>
-        <form method="post" enctype="multipart/form-data" class="create-post-form" action="admin_posts.php<?php echo $isEmbed ? '?embed=1' : ''; ?>">
+        <form method="post" enctype="multipart/form-data" class="create-post-form" action="admin_posts.php?<?php echo http_build_query(array_filter(['embed' => $isEmbed ? 1 : null, 'from' => $fromReports ? 'reports' : null])); ?>">
             <input type="hidden" name="action" value="create_post_admin">
             <input type="hidden" name="type" value="<?php echo htmlspecialchars($createType); ?>">
             <div class="form-grid">
@@ -191,7 +345,7 @@ if (!$isEmbed) {
                 <?php endif; ?>
             </div>
             <div class="form-actions">
-                <a href="admin_posts.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="btn-cancel"><i class="bi bi-x-lg"></i> Hủy</a>
+                <a href="admin_posts.php?<?php echo http_build_query(array_filter(['embed' => $isEmbed ? 1 : null, 'from' => $fromReports ? 'reports' : null])); ?>" class="btn-cancel"><i class="bi bi-x-lg"></i> Hủy</a>
                 <button type="submit" class="btn-submit"><i class="bi bi-send-fill"></i> Đăng tin</button>
             </div>
         </form>
@@ -204,6 +358,9 @@ if (!$isEmbed) {
         <form method="get" class="filter-form">
             <?php if ($isEmbed): ?>
             <input type="hidden" name="embed" value="1">
+            <?php endif; ?>
+            <?php if ($fromReports): ?>
+            <input type="hidden" name="from" value="reports">
             <?php endif; ?>
             <div class="filter-group">
                 <select name="filter_type" class="filter-select">
@@ -225,7 +382,7 @@ if (!$isEmbed) {
             </div>
             <div class="filter-actions">
                 <button type="submit" class="btn-filter"><i class="bi bi-funnel"></i> Lọc</button>
-                <a href="admin_posts.php<?php echo $isEmbed ? '?embed=1' : ''; ?>" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Đặt lại</a>
+                <a href="admin_posts.php?<?php echo http_build_query(array_filter(['embed' => $isEmbed ? 1 : null, 'from' => $fromReports ? 'reports' : null])); ?>" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Đặt lại</a>
             </div>
         </form>
     </div>
@@ -269,7 +426,7 @@ if (!$isEmbed) {
                         <td><span class="date-text"><?php echo date('d/m/Y', strtotime($p['created_at'])); ?><br><small><?php echo date('H:i', strtotime($p['created_at'])); ?></small></span></td>
                         <td>
                             <div class="action-buttons">
-                                <a href="view_post.php?id=<?php echo (int)$p['id']; ?>&embed=1" class="action-btn info" title="Xem"><i class="bi bi-eye"></i></a>
+                                <a href="view_post.php?id=<?php echo (int)$p['id']; ?>&back=admin<?php echo $isEmbed ? '&embed=1' : ''; ?><?php echo $fromReports ? '&from=reports' : ''; ?>" class="action-btn info" title="Xem"><i class="bi bi-eye"></i></a>
                                 <form method="post" class="d-inline" onsubmit="return confirm('Xác nhận xóa bài viết này?');">
                                     <input type="hidden" name="action" value="delete_post_admin">
                                     <input type="hidden" name="post_id" value="<?php echo (int)$p['id']; ?>">
@@ -476,5 +633,23 @@ if (!$isEmbed) {
 </body>
 </html>
 <?php else: ?>
-<?php require_once 'footer.php'; ?>
+        </div>
+      </main>
+    </div>
+    <script>
+      function toggleSidebar() {
+        var sidebar = document.querySelector('.dashboard-sidebar');
+        var overlay = document.querySelector('.sidebar-overlay');
+        if (sidebar) sidebar.classList.toggle('show');
+        if (overlay) overlay.classList.toggle('show');
+      }
+
+      function closeSidebar() {
+        var sidebar = document.querySelector('.dashboard-sidebar');
+        var overlay = document.querySelector('.sidebar-overlay');
+        if (sidebar) sidebar.classList.remove('show');
+        if (overlay) overlay.classList.remove('show');
+      }
+    </script>
+    <?php require_once 'footer.php'; ?>
 <?php endif; ?>

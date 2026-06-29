@@ -58,6 +58,32 @@ if (!in_array($newStatus, ['open', 'closed', 'taken', 'inactive'])) {
 $upd = $pdo->prepare('UPDATE posts SET status = ? WHERE id = ?');
 $upd->execute([$newStatus, $id]);
 
+if ($newStatus === 'open') {
+    // Chỉ cập nhật assigned_to thành NULL nếu cột này tồn tại
+    try {
+        $colChk = $pdo->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'posts' AND COLUMN_NAME = 'assigned_to'");
+        $colChk->execute();
+        $hasAssigned = (int)$colChk->fetchColumn() > 0;
+        if ($hasAssigned) {
+            $updAssigned = $pdo->prepare('UPDATE posts SET assigned_to = NULL WHERE id = ?');
+            $updAssigned->execute([$id]);
+        }
+    } catch (Exception $e) {
+        error_log('Clear assigned_to failed: ' . $e->getMessage());
+    }
+
+    // Xóa các tin nhắn ứng tuyển cũ liên quan đến bài viết này để các sinh viên có thể ứng tuyển lại
+    try {
+        $deleteMsg = $pdo->prepare("DELETE FROM messages WHERE post_id = ? AND message LIKE 'Sinh viên ứng tuyển:%'");
+        $deleteMsg->execute([$id]);
+
+        $deleteApps = $pdo->prepare("DELETE FROM applications WHERE post_id = ?");
+        $deleteApps->execute([$id]);
+    } catch (Exception $e) {
+        error_log('Clear application data failed: ' . $e->getMessage());
+    }
+}
+
 // Trả về JSON cho fetch API requests
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode(['success' => true, 'newStatus' => $newStatus], JSON_UNESCAPED_UNICODE);

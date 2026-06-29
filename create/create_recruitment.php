@@ -981,9 +981,15 @@ endif; ?>
                     <button type="submit" class="btn-submit">
                         <i class="bi bi-send-fill"></i> Đăng tin tuyển dụng
                     </button>
+                    <?php if ($isEmbed): ?>
+                    <a class="btn-cancel" href="javascript:void(0)" onclick="window.top.location.href='dashboard_patient.php'">
+                        Hủy
+                    </a>
+                    <?php else: ?>
                     <a class="btn-cancel" href="dashboard_patient.php">
                         Hủy
                     </a>
+                    <?php endif; ?>
                 </div>
             </form>
         </div>

@@ -90,6 +90,10 @@ try {
         $updateAppt = $pdo->prepare('UPDATE appointments SET status = \'confirmed\', updated_at = NOW() WHERE id = ?');
         $updateAppt->execute([$apptId]);
 
+        // Tự động đóng các tin tuyển dụng đang mở của bệnh nhân này
+        $updatePosts = $pdo->prepare('UPDATE posts SET status = \'taken\' WHERE user_id = ? AND type = \'recruitment\' AND status = \'open\'');
+        $updatePosts->execute([$appt['patient_id']]);
+
         // Gửi tin nhắn thông báo vào khung chat
         $msgText = "✅ **ĐỒNG Ý ĐỀ XUẤT LỊCH HẸN**\n"
                  . "Sinh viên Y khoa " . ($_SESSION['name'] ?? 'chăm sóc') . " đã CHẤP NHẬN đề xuất lịch hẹn từ " . date('d/m/Y', strtotime($appt['start_date'])) . " đến " . date('d/m/Y', strtotime($appt['end_date'])) . ".\n"
