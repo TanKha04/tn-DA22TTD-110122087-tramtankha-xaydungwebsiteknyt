@@ -207,7 +207,18 @@ if ($appt['status'] === 'confirmed' && !empty($appt['start_date']) && !empty($ap
     }
 }
 
-require_once 'header.php';
+$isEmbed = (isset($_GET['embed']) && $_GET['embed'] == '1') || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
+
+if (!$isEmbed) {
+    require_once 'header.php';
+} else {
+    echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Chi tiết lịch hẹn</title>';
+    echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">';
+    echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">';
+    echo '<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">';
+    echo '<style>body{background:#f1f5f9;margin:0;padding:1rem;}.premium-navbar,.navbar,.site-header{display:none!important;} html,body{overflow-x:hidden;}</style>';
+    echo '</head><body>';
+}
 ?>
 
 <!-- Custom Styles CSS (Bao gồm kiểu in ấn @media print) -->
@@ -816,7 +827,7 @@ require_once 'header.php';
                                     <i class="bi bi-printer-fill"></i> In bảng đối chứng
                                 </button>
                                 <?php if ($appt['status'] === 'confirmed'): ?>
-                                    <button type="button" class="btn btn-outline-danger w-100 p-2" style="border-radius: 12px; font-weight: 700;" data-bs-toggle="modal" data-bs-target="#terminateModal">
+                                    <button type="button" class="btn btn-outline-danger w-100 p-2" style="border-radius: 12px; font-weight: 700;" onclick="checkSignatureAndOpenTerminateModal()">
                                         <i class="bi bi-x-octagon-fill"></i> Dừng chăm sóc sớm
                                     </button>
                                 <?php endif; ?>
@@ -1205,6 +1216,38 @@ MODALS
 AJAX SCRIPTING
 ───────────────────────────────────────────────────────────── -->
 <script>
+// Kiểm tra chữ ký trước khi mở modal dừng sớm
+function checkSignatureAndOpenTerminateModal() {
+    const hasSignature = <?php 
+        if ($userRole === 'patient') {
+            echo !empty($appt['patient_signature']) ? 'true' : 'false';
+        } elseif ($userRole === 'student') {
+            echo !empty($appt['student_signature']) ? 'true' : 'false';
+        } else {
+            echo 'false';
+        }
+    ?>;
+    
+    if (!hasSignature) {
+        alert('Bắt buộc phải Ký nhận Biên bản đối chiếu & Thỏa thuận trực tuyến trước khi dừng lịch hẹn. Vui lòng cuộn xuống góc chữ ký để ký nhận.');
+        const sigColId = <?php echo $userRole === 'patient' ? "'patient-sig-col'" : "'student-sig-col'"; ?>;
+        const sigCol = document.getElementById(sigColId);
+        if (sigCol) {
+            sigCol.scrollIntoView({ behavior: 'smooth' });
+            // Tô sáng khung chữ ký
+            sigCol.style.transition = 'background-color 0.5s ease';
+            const originalBg = sigCol.style.backgroundColor;
+            sigCol.style.backgroundColor = '#fee2e2'; // Màu nền đỏ nhẹ cảnh báo
+            setTimeout(() => {
+                sigCol.style.backgroundColor = originalBg;
+            }, 2000);
+        }
+    } else {
+        const myModal = new bootstrap.Modal(document.getElementById('terminateModal'));
+        myModal.show();
+    }
+}
+
 // 1. Phóng to ảnh minh chứng
 function viewFullImage(src) {
     document.getElementById('modalFullImage').src = src;
@@ -1534,4 +1577,10 @@ function hideSignCanvas(role) {
 }
 </script>
 
+<?php if ($isEmbed): ?>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+<?php else: ?>
 <?php require_once 'footer.php'; ?>
+<?php endif; ?>

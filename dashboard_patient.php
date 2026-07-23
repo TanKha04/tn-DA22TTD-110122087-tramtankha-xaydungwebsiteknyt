@@ -65,13 +65,20 @@ try {
     $messageCount = (int)$msgStmt->fetchColumn();
 }
 
+$unreadNotifyCount = 0;
+try {
+    $notifyStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
+    $notifyStmt->execute([$userId]);
+    $unreadNotifyCount = (int)$notifyStmt->fetchColumn();
+} catch (Throwable $e) {}
+
 $applicationsStmt = $pdo->prepare('SELECT COUNT(*) FROM messages WHERE post_id IN (SELECT id FROM posts WHERE user_id = ? AND type = "recruitment")');
 $applicationsStmt->execute([$userId]);
 $applicationsCount = (int)$applicationsStmt->fetchColumn();
 
 $favoritePosts = [];
 try {
-    $favStmt = $pdo->prepare('SELECT p.* FROM favorites f JOIN posts p ON p.id = f.post_id WHERE f.user_id = ? ORDER BY f.created_at DESC LIMIT 10');
+    $favStmt = $pdo->prepare('SELECT p.*, u.name AS author_name, u.avatar AS author_avatar FROM favorites f JOIN posts p ON p.id = f.post_id JOIN users u ON u.id = p.user_id WHERE f.user_id = ? ORDER BY f.created_at DESC LIMIT 10');
     $favStmt->execute([$userId]);
     $favoritePosts = $favStmt->fetchAll();
 } catch (Throwable $e) {
@@ -419,14 +426,21 @@ function filterApplicants() {
 var currentActiveSectionId = 'welcome';
 
 function showSection(sectionId, title, fromSection) {
-    if (sectionId !== 'view-post' && sectionId !== 'edit-post' && sectionId !== 'view-profile') {
+    if (sectionId !== 'view-post' && sectionId !== 'edit-post' && sectionId !== 'view-profile' && sectionId !== 'chat') {
         currentActiveSectionId = sectionId;
     }
-    // Redirect chat to messages
-    if (sectionId === 'chat') {
-        sectionId = 'messages';
-        title = 'Tin nhắn';
+
+    // === Cập nhật URL để F5 giữ nguyên section ===
+    var persistSections = ['view-post', 'edit-post', 'view-profile'];
+    if (persistSections.indexOf(sectionId) === -1) {
+        var newUrl = window.location.pathname;
+        if (sectionId && sectionId !== 'welcome') {
+            newUrl += '?section=' + encodeURIComponent(sectionId);
+            if (title) newUrl += '&title=' + encodeURIComponent(title);
+        }
+        history.pushState({ section: sectionId, title: title }, title || '', newUrl);
     }
+    // === Kết thúc cập nhật URL ===
     
     // Ẩn tất cả sections
     document.querySelectorAll('.dashboard-section, .dashboard-welcome-section').forEach(function(el) {
@@ -441,55 +455,43 @@ function showSection(sectionId, title, fromSection) {
         var section = document.getElementById('section-' + sectionId);
         if (section) {
             section.style.display = 'block';
-            
-            // Load conversations nếu là section messages
-            if (sectionId === 'messages') {
-                if (typeof loadConversations === 'function') {
-                    loadConversations();
+            // Load iframe nếu có
+            var iframe = section.querySelector('iframe');
+            if (iframe) {
+                if (sectionId === 'qr') {
+                    return false;
                 }
-            }
-            // Load friends nếu là section friends
-            else if (sectionId === 'friends') {
-                if (typeof loadFriendsPage === 'function') {
-                    loadFriendsPage('accepted');
-                }
-            }
-            // Load iframe nếu có (cho các section khác)
-            else {
-                var iframe = section.querySelector('iframe');
-                if (iframe) {
-                    if (sectionId === 'qr') {
-                        return false;
-                    }
-                    // Check if URL has mode=edit
-                    var urlParams = new URLSearchParams(window.location.search);
-                    var isEditMode = urlParams.get('mode') === 'edit';
+                // Check if URL has mode=edit
+                var urlParams = new URLSearchParams(window.location.search);
+                var isEditMode = urlParams.get('mode') === 'edit';
 
-                    var iframeSrc = {
-                        'search': 'index.php?type=application&embed=1',
-                        'create-post': 'create_recruitment.php?embed=1',
-                        'request-permission': 'request_posting_permission.php?embed=1',
-                        'my-posts': 'index.php?my_posts=1&embed=1',
-                        'history': 'assignment_history.php?embed=1',
-                        'favorites': 'favorites.php?embed=1',
-                        'notifications': 'notifications.php?embed=1',
-                        'profile': isEditMode ? 'edit_profile.php?embed=1' : 'view_profile.php?id=<?php echo $_SESSION['user_id'] ?? 0; ?>&embed=1',
-                        'ratings': 'profile.php?embed=1',
-                        'stats': 'profile.php?tab=stats&embed=1',
-                        'support': 'account_request.php?embed=1',
-                        'settings': 'edit_profile.php?tab=settings&embed=1',
-                        'leaderboard': 'leaderboard.php?embed=1'
-                    };
-                    var currentSrc = iframe.getAttribute('src');
-                    if (iframeSrc[sectionId]) {
-                        var targetSrc = iframeSrc[sectionId];
-                        if (fromSection) {
-                            var separator = targetSrc.indexOf('?') !== -1 ? '&' : '?';
-                            targetSrc += separator + 'back=' + encodeURIComponent(fromSection);
-                        }
-                        if (!currentSrc || currentSrc === '' || fromSection) {
-                            iframe.src = targetSrc;
-                        }
+                var iframeSrc = {
+                    'search': 'index.php?type=application&embed=1',
+                    'create-post': 'create_recruitment.php?embed=1',
+                    'request-permission': 'request_posting_permission.php?embed=1',
+                    'my-posts': 'index.php?my_posts=1&embed=1',
+                    'history': 'assignment_history.php?embed=1',
+                    'favorites': 'favorites.php?embed=1',
+                    'messages': 'view_messages.php?embed=1',
+                    'notifications': 'view_messages.php?from_admin=1&embed=1',
+                    'chat': 'conversations.php?embed=1',
+                    'friends': 'conversations.php?view=friends&embed=1',
+                    'profile': isEditMode ? 'edit_profile.php?embed=1' : 'view_profile.php?id=<?php echo $_SESSION['user_id'] ?? 0; ?>&embed=1',
+                    'ratings': 'profile.php?embed=1',
+                    'stats': 'profile.php?tab=stats&embed=1',
+                    'support': 'account_request.php?embed=1',
+                    'settings': 'edit_profile.php?tab=settings&embed=1',
+                    'leaderboard': 'leaderboard.php?embed=1'
+                };
+                var currentSrc = iframe.getAttribute('src');
+                if (iframeSrc[sectionId]) {
+                    var targetSrc = sessionStorage.getItem('iframe_url_' + sectionId) || iframeSrc[sectionId];
+                    if (fromSection) {
+                        var separator = targetSrc.indexOf('?') !== -1 ? '&' : '?';
+                        targetSrc += separator + 'back=' + encodeURIComponent(fromSection);
+                    }
+                    if (!currentSrc || currentSrc === '' || fromSection) {
+                        iframe.src = targetSrc;
                     }
                 }
             }
@@ -500,7 +502,8 @@ function showSection(sectionId, title, fromSection) {
     document.querySelectorAll('.sidebar-menu-item').forEach(function(item) {
         item.classList.remove('active');
     });
-    var activeItem = document.querySelector('.sidebar-menu-item[data-section="' + sectionId + '"]');
+    var menuSection = sectionId === 'chat' ? 'messages' : sectionId;
+    var activeItem = document.querySelector('.sidebar-menu-item[data-section="' + menuSection + '"]');
     if (activeItem) {
         activeItem.classList.add('active');
     }
@@ -511,11 +514,56 @@ function showSection(sectionId, title, fromSection) {
     if (pageTitle) pageTitle.textContent = title;
     if (breadcrumb) breadcrumb.textContent = title;
     
+    // === Ẩn badge tương ứng khi mở section ===
+    if (sectionId === 'messages') {
+        if (typeof markMessagesAsRead === 'function') markMessagesAsRead();
+    } else if (sectionId === 'favorites') {
+        if (typeof hideBadge === 'function') hideBadge('favorites', <?php echo count($favoritePosts); ?>);
+    } else if (sectionId === 'ratings') {
+        if (typeof hideBadge === 'function') hideBadge('ratings', <?php echo (int)$ratingTotal; ?>);
+    } else if (sectionId === 'my-posts') {
+        if (typeof hideBadge === 'function') hideBadge('my-posts', <?php echo (int)$postsCount; ?>);
+    } else if (sectionId === 'history') {
+        if (typeof hideBadge === 'function') hideBadge('history', <?php echo (int)$recentAssignCount; ?>);
+    } else if (sectionId === 'stats') {
+        if (typeof hideBadge === 'function') hideBadge('stats', <?php echo (int)$applicationsCount; ?>);
+    } else if (sectionId === 'applicants') {
+        if (typeof hideBadge === 'function') hideBadge('applicants', <?php echo (int)$applicationsCount; ?>);
+    } else if (sectionId === 'notifications') {
+        if (typeof hideBadge === 'function') hideBadge('notifications', <?php echo (int)$unreadNotifyCount; ?>);
+        if (typeof fetch === 'function') {
+            fetch('notifications.php?embed=1', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'mark_all_read=1'
+            }).catch(function() {});
+        }
+    }
+
     // Đóng sidebar trên mobile
     closeSidebar();
     
     return false;
 }
+
+// Xử lý nút Back/Forward của trình duyệt
+window.addEventListener('popstate', function(e) {
+    if (e.state && e.state.section) {
+        showSection(e.state.section, e.state.title || '');
+    } else {
+        showSection('welcome', 'Bảng điều khiển');
+    }
+});
+
+// Nhận postMessage từ iframe (conversations.php) khi user mở một cuộc chat cụ thể
+// Cập nhật URL để F5 sẽ mở lại đúng cuộc trò chuyện
+window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'chat_open' && e.data.user_id) {
+        var userId = e.data.user_id;
+        var newUrl = window.location.pathname + '?chat_user_id=' + userId;
+        history.pushState({ chat_user_id: userId }, 'Tin nhắn', newUrl);
+    }
+});
 
 function openUserProfileInDashboard(profileUrl) {
     let url = profileUrl;
@@ -625,6 +673,62 @@ function confirmDeleteAccount() {
         }
     }
 }
+
+// Khôi phục section khi tải trang (F5) từ URL query param
+document.addEventListener('DOMContentLoaded', function() {
+    // === Lưu và khôi phục trạng thái Iframe khi F5 ===
+    document.querySelectorAll('.dashboard-section iframe').forEach(function(iframe) {
+        var sectionEl = iframe.closest('.dashboard-section');
+        if (!sectionEl) return;
+        var sectionId = sectionEl.id.replace('section-', '');
+        
+        iframe.addEventListener('load', function() {
+            try {
+                if (iframe.contentWindow && iframe.contentWindow.location) {
+                    var currentUrl = iframe.contentWindow.location.pathname + iframe.contentWindow.location.search;
+                    if (currentUrl && currentUrl !== 'about:blank' && !currentUrl.includes('logout.php')) {
+                        sessionStorage.setItem('iframe_url_' + sectionId, currentUrl);
+                    }
+                }
+            } catch (e) {
+                // Bỏ qua lỗi CORS nếu có
+            }
+        });
+    });
+
+    // Reset lại URL lưu trữ khi người dùng chủ động click menu
+    document.querySelectorAll('.sidebar-menu-item').forEach(function(item) {
+        item.addEventListener('click', function() {
+            var sectionId = item.getAttribute('data-section');
+            if (sectionId) {
+                sessionStorage.removeItem('iframe_url_' + sectionId);
+            }
+        });
+    });
+    // === Kết thúc logic lưu trạng thái Iframe ===
+
+    // Reset các ô nhập tìm kiếm để tránh trình duyệt tự khôi phục dữ liệu cũ khi F5 (Form Recovery)
+    var favSearchPatient = document.getElementById('favoritesSearchPatient');
+    if (favSearchPatient) favSearchPatient.value = '';
+    var appSearch = document.getElementById('applicantsSearch');
+    if (appSearch) appSearch.value = '';
+
+    var urlParams = new URLSearchParams(window.location.search);
+    var sectionFromUrl = urlParams.get('section');
+    var chatUserId = urlParams.get('chat_user_id');
+    var titleFromUrl = urlParams.get('title') || 'Bảng điều khiển';
+
+    if (chatUserId) {
+        // Khôi phục cuộc chat cụ thể khi F5
+        openDirectChat(parseInt(chatUserId));
+    } else if (sectionFromUrl) {
+        showSection(sectionFromUrl, titleFromUrl);
+    }
+    // Ghi trạng thái ban đầu vào history để popstate hoạt động đúng
+    if (!sectionFromUrl && !chatUserId) {
+        history.replaceState({ section: 'welcome', title: 'Bảng điều khiển' }, 'Bảng điều khiển', window.location.href);
+    }
+});
 </script>
 
 <div class="dashboard-layout">
@@ -690,19 +794,11 @@ function confirmDeleteAccount() {
             <!-- Liên lạc -->
             <div class="sidebar-menu-section">
                 <div class="sidebar-menu-title">Liên lạc</div>
-                <a href="#" class="sidebar-menu-item" data-section="notifications" onclick="return showSection('notifications', 'Tin Nhắn')">
-                    <i class="bi bi-envelope-fill"></i>
+                <a href="#" class="sidebar-menu-item" data-section="messages" onclick="return showSection('messages', 'Tin nhắn')">
+                    <i class="bi bi-chat-left-text-fill"></i>
                     <span>Tin Nhắn</span>
-                    <?php 
-                    // Đếm thông báo chưa đọc
-                    $unreadNotifyCount = 0;
-                    try {
-                        $notifyStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
-                        $notifyStmt->execute([$userId]);
-                        $unreadNotifyCount = (int)$notifyStmt->fetchColumn();
-                    } catch (Throwable $e) {}
-                    if ($unreadNotifyCount > 0): ?>
-                    <span class="badge bg-danger"><?php echo $unreadNotifyCount; ?></span>
+                    <?php if ($messageCount > 0): ?>
+                    <span class="badge bg-danger"><?php echo $messageCount; ?></span>
                     <?php endif; ?>
                 </a>
             </div>
@@ -860,7 +956,7 @@ function confirmDeleteAccount() {
                         <span class="btn-icon"><i class="bi bi-bell-fill"></i></span>
                         <span class="btn-text">Thông báo</span>
                     </a>
-                    <a href="#" onclick="showSection('notifications', 'Tin Nhắn'); return false;" class="welcome-btn outline">
+                    <a href="#" onclick="showSection('messages', 'Tin nhắn'); return false;" class="welcome-btn outline">
                         <span class="btn-icon"><i class="bi bi-chat-dots-fill"></i></span>
                         <span class="btn-text">Tin nhắn</span>
                     </a>
@@ -1723,7 +1819,7 @@ function confirmDeleteAccount() {
                 <div class="applicants-search-box mb-4">
                     <div class="search-input-wrapper">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" id="applicantsSearch" class="applicants-search-input" placeholder="Tìm kiếm ứng viên..." onkeyup="filterApplicants()">
+                        <input type="text" id="applicantsSearch" name="applicantsSearch" autocomplete="off" class="applicants-search-input" placeholder="Tìm kiếm ứng viên..." onkeyup="filterApplicants()">
                         <span class="search-count-applicants"><?php echo $applicantsCount; ?> ứng viên</span>
                     </div>
                 </div>
@@ -2081,7 +2177,7 @@ function confirmDeleteAccount() {
                 <div class="favorites-search-box mb-4">
                     <div class="search-input-wrapper">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" id="favoritesSearchPatient" class="favorites-search-input" placeholder="Tìm kiếm trong danh sách yêu thích..." onkeyup="filterFavoritesPatient()">
+                        <input type="text" id="favoritesSearchPatient" name="favoritesSearchPatient" autocomplete="off" class="favorites-search-input" placeholder="Tìm kiếm trong danh sách yêu thích..." onkeyup="filterFavoritesPatient()">
                         <span class="search-count-patient"><?php echo count($favoritePosts); ?> tin</span>
                     </div>
                 </div>
@@ -2095,7 +2191,7 @@ function confirmDeleteAccount() {
                                 <h6><?php echo htmlspecialchars($fav['title']); ?></h6>
                                 <p class="favorite-card-author">
                                     <i class="bi bi-person-circle"></i>
-                                    <?php echo htmlspecialchars($fav['author_name'] ?? 'Ẩn danh'); ?>
+                                    <?php echo htmlspecialchars($fav['author_name'] ?? ''); ?>
                                 </p>
                             </div>
                             <div class="favorite-card-date">
@@ -2407,139 +2503,19 @@ function confirmDeleteAccount() {
             <iframe id="iframe-notifications" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
         </div>
         
-        <!-- Section: Tin nhắn / Chat - Hiển thị trực tiếp -->
+        <!-- Section: Tin nhắn -->
         <div class="dashboard-section" id="section-messages" style="display: none;">
-            <div class="chat-inline-container">
-                <!-- Sidebar danh sách cuộc trò chuyện -->
-                <div class="chat-sidebar">
-                    <div class="chat-sidebar-header">
-                        <div class="chat-sidebar-icon">
-                            <i class="bi bi-chat-dots-fill"></i>
-                        </div>
-                        <div>
-                            <h5>Trò chuyện</h5>
-                            <p>Kết nối và trao đổi trực tiếp</p>
-                        </div>
-                    </div>
-                    
-                    <!-- Tabs -->
-                    <div class="chat-tabs">
-                        <button class="chat-tab active" data-tab="conversations" onclick="switchChatTab('conversations')">
-                            <i class="bi bi-chat-left-text"></i> Tin nhắn
-                        </button>
-                        <button class="chat-tab" data-tab="friends" onclick="switchChatTab('friends')">
-                            <i class="bi bi-people"></i> Bạn bè
-                            <span class="badge-count" id="friendRequestCount" style="display:none;">0</span>
-                        </button>
-                    </div>
-                    
-                    <!-- Danh sách cuộc trò chuyện -->
-                    <div class="chat-list-container" id="conversationsTab">
-                        <div class="chat-list" id="conversationsList">
-                            <div class="chat-loading">
-                                <div class="spinner-border spinner-border-sm text-primary"></div>
-                                <span>Đang tải...</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Danh sách bạn bè -->
-                    <div class="chat-list-container" id="friendsTab" style="display:none;">
-                        <div class="friends-tabs-inline">
-                            <button class="friend-tab-btn active" onclick="loadFriendsList('accepted')">
-                                <i class="bi bi-people-fill"></i> Bạn bè
-                            </button>
-                            <button class="friend-tab-btn" onclick="showSection('friends', 'Bạn bè'); if(window.frames[0]) window.frames[0].location.href='conversations.php?view=friends&tab=requests&embed=1';">
-                                <i class="bi bi-person-plus"></i> Lời mời
-                                <span class="badge-pending" id="pendingBadge"></span>
-                            </button>
-                        </div>
-                        <div class="chat-list" id="friendsList">
-                            <div class="chat-loading">
-                                <div class="spinner-border spinner-border-sm text-primary"></div>
-                                <span>Đang tải...</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Khu vực chat chính -->
-                <div class="chat-main">
-                    <div class="chat-empty-state" id="chatEmptyState">
-                        <div class="empty-icon">
-                            <i class="bi bi-chat-square-dots"></i>
-                        </div>
-                        <h4>Chọn một cuộc trò chuyện</h4>
-                        <p>Chọn từ danh sách bên trái hoặc bắt đầu cuộc trò chuyện mới</p>
-                    </div>
-                    
-                    <!-- Chat box khi đã chọn người -->
-                    <div class="chat-box" id="chatBox" style="display:none;">
-                        <div class="chat-box-header" id="chatBoxHeader">
-                            <!-- Header sẽ được load động -->
-                        </div>
-                        <div class="chat-messages" id="chatMessages">
-                            <!-- Messages sẽ được load động -->
-                        </div>
-                        <div class="chat-input-area">
-                            <form id="chatForm" onsubmit="sendMessage(event)">
-                                <input type="text" id="chatInput" placeholder="Nhập tin nhắn..." autocomplete="off">
-                                <button type="submit" class="btn-send">
-                                    <i class="bi bi-send-fill"></i>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <iframe id="iframe-messages" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
         </div>
         
-        <!-- Section: Chat (redirect to messages) -->
+        <!-- Section: Chat -->
         <div class="dashboard-section" id="section-chat" style="display: none;">
-            <!-- Sử dụng chung với section-messages -->
+            <iframe id="iframe-chat" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
         </div>
         
-        <!-- Section: Bạn bè - Trang riêng biệt -->
+        <!-- Section: Bạn bè -->
         <div class="dashboard-section" id="section-friends" style="display: none;">
-            <div class="friends-page-container">
-                <!-- Header xanh lá -->
-                <div class="friends-header">
-                    <div class="friends-header-content">
-                        <h4><i class="bi bi-people-fill"></i> Bạn bè</h4>
-                        <p>Quản lý danh sách bạn bè và lời mời kết bạn</p>
-                        
-                        <!-- Search box -->
-                        <div class="friends-search-box">
-                            <i class="bi bi-search"></i>
-                            <input type="text" id="friendsSearchInput" placeholder="Tìm kiếm người dùng..." onkeyup="searchFriends()">
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Tabs -->
-                <div class="friends-tabs-container">
-                    <button class="friends-tab-btn active" data-tab="accepted" onclick="switchFriendsTab('accepted')">
-                        <i class="bi bi-people-fill"></i> Bạn bè (<span id="friendsCount">0</span>)
-                    </button>
-                    <button class="friends-tab-btn" data-tab="pending" onclick="switchFriendsTab('pending')">
-                        <i class="bi bi-person-plus"></i> Lời mời
-                        <span class="friends-badge" id="pendingRequestsBadge" style="display:none;">0</span>
-                    </button>
-                    <button class="friends-tab-btn" data-tab="sent" onclick="switchFriendsTab('sent')">
-                        <i class="bi bi-send"></i> Đã gửi (<span id="sentCount">0</span>)
-                    </button>
-                </div>
-                
-                <!-- Friends List Content -->
-                <div class="friends-content">
-                    <div class="friends-list" id="friendsListContent">
-                        <div class="friends-loading">
-                            <div class="spinner-border spinner-border-sm text-primary"></div>
-                            <span>Đang tải...</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <iframe id="iframe-friends" src="" style="width:100%;height:calc(100vh - 120px);border:none;"></iframe>
         </div>
         
         <!-- Section: Hồ sơ cá nhân -->
@@ -7091,7 +7067,7 @@ function filterPosts() {
 // Contact student function
 function contactStudent(userId, userName) {
     if (confirm('Bạn muốn liên hệ với ' + userName + '?')) {
-        window.location.href = 'view_messages.php?to=' + userId;
+        openDirectChat(userId);
     }
 }
 
@@ -7524,102 +7500,7 @@ function closeSidebar() {
     document.querySelector('.sidebar-overlay').classList.remove('show');
 }
 
-// Show section function
-function showSection(sectionId, title) {
-    if (sectionId !== 'view-post' && sectionId !== 'edit-post' && sectionId !== 'view-profile') {
-        currentActiveSectionId = sectionId;
-    }
-    // Ẩn tất cả sections
-    document.querySelectorAll('.dashboard-section, .dashboard-welcome-section').forEach(function(el) {
-        el.style.display = 'none';
-    });
-    
-    // Ẩn sidebar trên mobile khi mở section
-    var sidebar = document.querySelector('.dashboard-sidebar');
-    var overlay = document.querySelector('.sidebar-overlay');
-    if (sidebar && window.innerWidth <= 992) {
-        sidebar.classList.remove('active');
-        if (overlay) overlay.style.display = 'none';
-    }
-    
-    // Hiện section được chọn
-    if (sectionId === 'welcome') {
-        document.querySelector('.dashboard-welcome-section').style.display = 'block';
-    } else {
-        var section = document.getElementById('section-' + sectionId);
-        if (section) {
-            section.style.display = 'block';
-            
-            // Load iframe nếu có
-            var iframe = section.querySelector('iframe');
-            if (iframe) {
-                var iframeSrc = {
-                    'search': 'index.php?type=application&embed=1',
-                    'create-post': 'create_recruitment.php?embed=1',
-                    'request-permission': 'request_posting_permission.php?embed=1',
-                    'my-posts': 'index.php?my_posts=1&embed=1',
-                    'history': 'assignment_history.php?embed=1',
-                    'favorites': 'favorites.php?embed=1',
-                    'messages': 'view_messages.php?embed=1',
-                    'notifications': 'view_messages.php?from_admin=1&embed=1',
-                    'chat': 'conversations.php?embed=1',
-                    'friends': 'conversations.php?view=friends&embed=1',
-                    'profile': 'edit_profile.php?embed=1',
-                    'ratings': 'profile.php?embed=1',
-                    'stats': 'profile.php?tab=stats&embed=1',
-                    'support': 'account_request.php?embed=1',
-                    'leaderboard': 'leaderboard.php?embed=1'
-                };
-                // Chỉ load nếu chưa có src hoặc src rỗng
-                var currentSrc = iframe.getAttribute('src');
-                if (iframeSrc[sectionId] && (!currentSrc || currentSrc === '')) {
-                    iframe.src = iframeSrc[sectionId];
-                }
-            }
-            // Khi mở section, ẩn badge tương ứng
-            if (sectionId === 'messages') {
-                markMessagesAsRead();
-            } else if (sectionId === 'favorites') {
-                hideBadge('favorites', <?php echo count($favoritePosts); ?>);
-            } else if (sectionId === 'ratings') {
-                hideBadge('ratings', <?php echo (int)$ratingTotal; ?>);
-            } else if (sectionId === 'my-posts') {
-                hideBadge('my-posts', <?php echo (int)$postsCount; ?>);
-            } else if (sectionId === 'history') {
-                hideBadge('history', <?php echo (int)$recentAssignCount; ?>);
-            } else if (sectionId === 'stats') {
-                hideBadge('stats', <?php echo (int)$applicationsCount; ?>);
-            } else if (sectionId === 'applicants') {
-                hideBadge('applicants', <?php echo (int)$applicantsCount; ?>);
-            } else if (sectionId === 'notifications') {
-                hideBadge('notifications', <?php echo (int)$unreadNotifyCount; ?>);
-                fetch('notifications.php?embed=1', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                    body: 'mark_all_read=1'
-                }).catch(function() {});
-            }
-        }
-    }
-    
-    // Cập nhật active menu
-    document.querySelectorAll('.sidebar-menu-item').forEach(function(item) {
-        item.classList.remove('active');
-    });
-    var activeItem = document.querySelector('.sidebar-menu-item[data-section="' + sectionId + '"]');
-    if (activeItem) {
-        activeItem.classList.add('active');
-    }
-    
-    // Cập nhật title
-    document.getElementById('page-title').textContent = title;
-    document.getElementById('breadcrumb-current').textContent = title;
-    
-    // Đóng sidebar trên mobile
-    closeSidebar();
-    
-    return false;
-}
+
 
 // Ẩn badge của một section
 function hideBadge(sectionId, count) {
@@ -8274,23 +8155,14 @@ function escapeHtml(text) {
 
 function openDirectChat(userId) {
     var previousSection = currentActiveSectionId;
-    showSection('notifications', 'Tin Nhắn');
-    var iframe = document.getElementById('iframe-notifications');
+    showSection('chat', 'Tin nhắn');
+    var iframe = document.getElementById('iframe-chat');
     if (iframe) {
         iframe.src = 'chat.php?user_id=' + userId + '&embed=1&back=' + previousSection;
     }
 }
 
-// Load conversations when section is shown
 document.addEventListener('DOMContentLoaded', function() {
-    const originalShowSection = window.showSection;
-    window.showSection = function(sectionId, title) {
-        originalShowSection(sectionId, title);
-        if (sectionId === 'messages' || sectionId === 'chat') {
-            loadConversations();
-        }
-    };
-
     // Auto-open chat or section from query parameters
     <?php if (isset($_GET['chat_user_id'])): ?>
         openDirectChat(<?php echo (int)$_GET['chat_user_id']; ?>);

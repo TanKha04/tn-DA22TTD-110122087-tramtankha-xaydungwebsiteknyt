@@ -55,6 +55,7 @@ $newStatus = $requestedStatus ? $requestedStatus : (($post['status'] === 'open')
 if (!in_array($newStatus, ['open', 'closed', 'taken', 'inactive'])) {
     $newStatus = ($post['status'] === 'open') ? 'closed' : 'open';
 }
+
 $upd = $pdo->prepare('UPDATE posts SET status = ? WHERE id = ?');
 $upd->execute([$newStatus, $id]);
 

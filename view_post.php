@@ -2079,7 +2079,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                 <!-- Video Card -->
                 <div class="vp-video-card">
                     <?php 
-                    $hasVideo = !empty($post['video_path']) && file_exists($post['video_path']);
+                    $hasVideo = !empty($post['video_path']) && file_exists(__DIR__ . '/' . $post['video_path']);
                     $videoTitle = 'Video tình trạng sức khỏe';
                     $videoIcon = $hasVideo ? 'bi-camera-video-fill' : 'bi-camera-video-off';
                     $iconColor = $hasVideo ? '#10b981' : '#94a3b8';
@@ -2788,7 +2788,7 @@ function renderComment($c, $repliesMap, $currentUserId, $isAdmin, $loggedIn, $us
                 <!-- Video Card -->
                 <div class="vp-video-card">
                     <?php 
-                    $hasVideo = !empty($post['video_path']) && file_exists($post['video_path']);
+                    $hasVideo = !empty($post['video_path']) && file_exists(__DIR__ . '/' . $post['video_path']);
                     $videoTitle = 'Video giới thiệu';
                     $videoIcon = $hasVideo ? 'bi-camera-video-fill' : 'bi-camera-video-off';
                     $iconColor = $hasVideo ? '#10b981' : '#94a3b8';

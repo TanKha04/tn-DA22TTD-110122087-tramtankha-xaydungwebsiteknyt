@@ -433,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $filename = 'evidence_' . $_SESSION['user_id'] . '_' . time() . '.' . strtolower($ext ?: 'jpg');
                     $targetPath = $targetDir . '/' . $filename;
                     if (move_uploaded_file($_FILES['evidence_image']['tmp_name'], $targetPath)) {
-                        $evidenceImagePath = 'uploads/evidence_images/' . $filename;
+                        $evidenceImagePath = 'create/uploads/evidence_images/' . $filename;
                     } else {
                         $error = 'Không thể lưu ảnh minh chứng. Vui lòng thử lại.';
                     }
@@ -477,7 +477,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $filename = 'video_' . $_SESSION['user_id'] . '_' . time() . '.' . strtolower($ext ?: 'mp4');
                     $targetPath = $targetDir . '/' . $filename;
                     if (move_uploaded_file($_FILES['health_video']['tmp_name'], $targetPath)) {
-                        $videoPath = 'uploads/health_videos/' . $filename;
+                        $videoPath = 'create/uploads/health_videos/' . $filename;
                     } else {
                         $error = 'Không thể lưu video. Vui lòng thử lại.';
                     }

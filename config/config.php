@@ -1,5 +1,6 @@
 <?php
 // config.php - Auto-detect Docker or local environment
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 ob_start();
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -254,6 +255,16 @@ function format_chat_message($msgText) {
         
         if (strpos($url, 'assignment_history.php') !== false) {
             return '<a href="' . $escUrl . '" onclick="if(window.parent && window.parent !== window && typeof window.parent.showSection === \'function\') { window.parent.showSection(\'history\', \'Lịch sử nhận việc\'); return false; } else { window.location.href=\'' . $escUrl . '\'; return false; }" class="chat-message-link">' . $text . '</a>';
+        }
+        
+        if (strpos($url, 'appointment_details.php') !== false) {
+            $parsedUrl = parse_url($url);
+            $query = [];
+            if (isset($parsedUrl['query'])) {
+                parse_str($parsedUrl['query'], $query);
+            }
+            $apptId = isset($query['id']) ? (int)$query['id'] : 0;
+            return '<a href="' . $escUrl . '" onclick="if(window.parent && window.parent !== window && typeof window.parent.showSection === \'function\') { window.parent.showSection(\'history\', \'Lịch sử nhận việc\'); var iframe = window.parent.document.getElementById(\'iframe-history\'); if(iframe) iframe.src = \'appointment_details.php?id=' . $apptId . '&embed=1\'; return false; } else { window.location.href=\'' . $escUrl . '\'; return false; }" class="chat-message-link">' . $text . '</a>';
         }
         
         if (strpos($url, 'view_profile.php') !== false) {

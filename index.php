@@ -714,7 +714,8 @@ $heroImageSrc = encode_relative_url_path($heroImageRelative);
                                     <?php $isFav = in_array($p['id'], $userFavorites); ?>
                                     <form action="toggle_favorite.php" method="POST" class="d-inline-block bookmark-form" style="position:relative; z-index:10;">
                                         <input type="hidden" name="post_id" value="<?php echo $p['id']; ?>">
-                                        <input type="hidden" name="redirect" value="index.php#posts">
+                                        <input type="hidden" name="action" value="<?php echo $isFav ? 'remove' : 'add'; ?>">
+                                        <input type="hidden" name="redirect" value="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>">
                                         <button type="submit" class="post-card-btn-fav <?php echo $isFav ? 'active' : ''; ?>" title="<?php echo $isFav ? 'Bỏ lưu tin' : 'Lưu tin'; ?>">
                                             <i class="bi bi-bookmark<?php echo $isFav ? '-fill' : ''; ?>"></i>
                                         </button>

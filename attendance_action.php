@@ -294,6 +294,19 @@ try {
                 exit;
             }
 
+            // Bắt buộc người yêu cầu dừng lịch hẹn phải ký nhận Biên bản đối chiếu & Thỏa thuận trực tuyến trước
+            if ($appt['patient_id'] == $currentUserId) {
+                if (empty($appt['patient_signature'])) {
+                    echo json_encode(['success' => false, 'message' => 'Bạn phải ký nhận Biên bản đối chiếu & Thỏa thuận trực tuyến trước khi dừng lịch hẹn.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            } elseif ($appt['student_id'] == $currentUserId) {
+                if (empty($appt['student_signature'])) {
+                    echo json_encode(['success' => false, 'message' => 'Bạn phải ký nhận Biên bản đối chiếu & Thỏa thuận trực tuyến trước khi dừng lịch hẹn.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
+
             $pdo->beginTransaction();
 
             // Cập nhật trạng thái lịch hẹn sang completed

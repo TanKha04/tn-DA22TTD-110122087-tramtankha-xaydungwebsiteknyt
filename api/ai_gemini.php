@@ -143,6 +143,11 @@ function detectMedicalSymptom($message) {
         'ngứa\s*da','nổi\s*mẩn','viêm\s*họng','sổ\s*mũi','đau\s*tai',
         'đau\s*răng','đau\s*khớp','đau\s*cơ','chuột\s*rút','phù\s*nề',
         'tiểu\s*đường','huyết\s*áp','tim\s*đập','hồi\s*hộp','khó\s*tiêu',
+        // Bổ sung các cụm từ mô tả bệnh lý & đối tượng người thân
+        'tôi\s*bị\s*bệnh', 'người\s*thân\s*bị', 'mẹ\s*tôi\s*bị', 'bố\s*tôi\s*bị', 'ông\s*tôi\s*bị', 'bà\s*tôi\s*bị',
+        'chăm\s*sóc\s*bệnh', 'chăm\s*sóc\s*người', 'hỗ\s*trợ\s*y\s*tế', 'thay\s*băng', 'rửa\s*vết\s*thương',
+        'tai\s*biến', 'đột\s*quỵ', 'loãng\s*xương', 'parkinson', 'alzheimer', 'sa\s*sút\s*trí\s*tuệ',
+        'khám', 'tư\s*vấn', 'sức\s*khỏe', 'khó\s*chịu', 'mệt\s*trong\s*người'
     ];
     foreach ($symptomPatterns as $pat) {
         if (preg_match('/' . $pat . '/ui', $q)) {
@@ -198,7 +203,7 @@ function detectStudentSearchIntent($message) {
         'Ngoại khoa'    => 'chấn\s*thương|đau\s*bụng\s*cấp|vết\s*thương|phẫu\s*thuật',
         'Nhi khoa'      => 'trẻ\s*em|trẻ\s*nhỏ|trẻ\s*sơ\s*sinh|nhi',
         'Da liễu'       => 'ngứa|mẩn\s*đỏ|nổi\s*mụn|dị\s*ứng\s*da|vảy\s*nến|da\s*liễu|nổi\s*mẩn',
-        'Cơ xương khớp' => 'đau\s*lưng|đau\s*khớp|xương|khớp|thoái\s*hóa|viêm\s*khớp|chuột\s*rút',
+        'Cơ xương khớp' => 'đau\s*lưng|đau\s*khớp|xương|khớp|thoái\s*hóa|viêm\s*khớp|chuột\s*rút|loãng\s*xương|bệnh\s*loãng',
         'Nhãn khoa'     => 'nhìn\s*mờ|đau\s*mắt|mắt\s*đỏ|nhãn\s*khoa',
         'Phụ sản'       => 'kinh\s*nguyệt|mang\s*thai|phụ\s*khoa|sản\s*phụ',
         'Nội tiết'      => 'tiểu\s*đường|tuyến\s*giáp|đường\s*huyết|béo\s*phì',
@@ -243,7 +248,18 @@ function detectPatientSearchIntent($message) {
         'bệnh\s*nhân.*cần',
         'find.*job',
         'suggest.*job',
-        'find.*patient'
+        'find.*patient',
+        // Thêm các trigger tìm ca/nhận việc cho sinh viên
+        'tìm\s*ca', 'nhận\s*ca', 'ca\s*bệnh', 'ca\s*chăm\s*sóc', 'ca\s*trực',
+        // Khi sinh viên hỏi về bệnh cụ thể muốn chăm sóc
+        'bệnh nhân.*tai biến', 'chăm sóc.*tai biến',
+        'bệnh nhân.*cao tuổi', 'người.*cao tuổi.*cần',
+        'bệnh nhân.*tiểu đường', 'chăm sóc.*tiểu đường',
+        'bệnh nhân.*hồi phục', 'phục hồi\s*chức\s*năng',
+        'chăm sóc.*tại nhà', 'hỗ trợ.*tại nhà',
+        'làm.*để.*kiếm.*tiền',
+        'muốn.*nhận.*việc', 'muốn.*ứng.*tuyển',
+        'có.*việc.*nào.*phù hợp', 'có.*bài.*nào.*phù hợp',
     ];
 
     $matched = false;
@@ -256,7 +272,7 @@ function detectPatientSearchIntent($message) {
 
     // Tự động kích hoạt nếu sinh viên nói về kỹ năng/kinh nghiệm nổi bật của bản thân
     $skillKeywords = [
-        'tôi\s*có\s*kinh\s*nghiệm', 'tôi\s*biết\s*làm', 'kỹ\s*năng', 'chuyên\s*môn', 
+        'tôi\s*có\s*kinh\s*nghiệm', 'tôi\s*biết\s*làm', 'kỹ\s*năng', 'chuyên\s*môn',
         'thế\s*mạnh', 'thế\s*mạnh\s*của\s*tôi', 'kỹ\s*năng\s*nổi\s*bật',
         'thay\s*băng', 'rửa\s*vết\s*thương', 'vật\s*lý\s*trị\s*liệu', 'tiêm\s*truyền',
         'chăm\s*sóc\s*bệnh\s*nhân', 'chăm\s*sóc\s*người\s*già', 'phục\s*hồi\s*chức\s*năng'
@@ -265,6 +281,23 @@ function detectPatientSearchIntent($message) {
     if (!$matched) {
         foreach ($skillKeywords as $pat) {
             if (preg_match('/' . $pat . '/ui', $q)) {
+                $matched = true;
+                break;
+            }
+        }
+    }
+
+    // Tự động kích hoạt nếu sinh viên hỏi về loại bệnh cụ thể có thể chăm sóc
+    $diseaseKeywords = [
+        'tai biến', 'đột quỵ', 'tiểu đường', 'huyết áp', 'ung thư',
+        'phục hồi', 'liệt', 'parkinson', 'alzheimer', 'bại liệt',
+        'xương khớp', 'thần kinh', 'sau phẫu thuật', 'người cao tuổi',
+        'trẻ em', 'trẻ sơ sinh', 'thiếu năng', 'chăm sóc dài hạn',
+        'loãng xương', 'gãy xương', 'người lớn tuổi', 'người già', 'vết thương', 'thay băng', 'vật lý trị liệu', 'sốt', 'đầu', 'tim mạch'
+    ];
+    if (!$matched) {
+        foreach ($diseaseKeywords as $kw) {
+            if (mb_strpos($q, $kw) !== false) {
                 $matched = true;
                 break;
             }
@@ -345,9 +378,11 @@ function findMatchingRecruitments($skillsText, $studentId = null, $limit = 3) {
         }
     }
 
-    // 2. Trích xuất cụm từ y khoa và vị trí địa lý từ tin nhắn người dùng và hồ sơ
+    // 2. Trích xuất cụm từ y khoa, vị trí địa lý và từ khóa thô từ tin nhắn và hồ sơ
     $combinedText = $skillsText . ' ' . $extraSkillsText;
-    $medicalPhrases = extractMedicalPhrases($combinedText);
+    $medPhrases = extractMedicalPhrases($combinedText);
+    $rawKeywords = extractKeywordsFromMessage($combinedText);
+    $allKeywords = array_unique(array_merge($medPhrases, $rawKeywords));
     
     $msgLocation = extractLocation($skillsText);
     $targetLocation = $msgLocation ? $msgLocation : $studentLocation;
@@ -384,10 +419,10 @@ function findMatchingRecruitments($skillsText, $studentId = null, $limit = 3) {
         };
 
         // 1. Tìm các bài đăng chứa từ khóa kỹ năng y tế của sinh viên (Khớp chính xác)
-        if (!empty($medicalPhrases)) {
+        if (!empty($allKeywords)) {
             $clauses = [];
             $params  = [];
-            foreach ($medicalPhrases as $phrase) {
+            foreach ($allKeywords as $phrase) {
                 $like = '%' . $phrase . '%';
                 $clauses[] = "(LOWER(p.title) LIKE ? OR LOWER(p.content) LIKE ?)";
                 $params[]  = $like;
@@ -470,7 +505,7 @@ function findMatchingRecruitments($skillsText, $studentId = null, $limit = 3) {
                     'patient_name'   => $r['patient_name'] ?? 'Bệnh nhân',
                     'patient_avatar' => $avatar,
                     'post_url'       => 'view_post.php?id=' . $r['id'],
-                    'message_url'    => 'view_messages.php?user=' . $r['user_id']
+                    'message_url'    => 'chat.php?user_id=' . $r['user_id']
                 ];
             }
             return $result;
@@ -486,6 +521,185 @@ function findMatchingRecruitments($skillsText, $studentId = null, $limit = 3) {
     } catch (Exception $e) {
         error_log('[AI_GEMINI] findMatchingRecruitments error: ' . $e->getMessage());
         return ['success' => false, 'matched_posts' => [], 'suggested_posts' => [], 'has_match' => false];
+    }
+}
+
+/**
+ * Tìm bệnh nhân phù hợp với kỹ năng/quan tâm của sinh viên y khoa.
+ * Symmetric với findMatchingStudents() nhưng chiều ngược lại.
+ */
+function findMatchingPatients($skillsText, $studentId = null, $limit = 3) {
+    global $pdo;
+
+    // 1. Trích xuất từ khóa từ tin nhắn sinh viên
+    $q = mb_strtolower($skillsText, 'UTF-8');
+    
+    // Từ khóa loại bệnh/chăm sóc phổ biến
+    $diseaseKeywords = [];
+    $diseaseMap = [
+        ['cao tuổi', 'người cao tuổi', 'cụ già', 'người già', 'lão khoa'],
+        ['tai biến', 'đột quỵ', 'liệt', 'tai bien'],
+        ['tiểu đường', 'đái tháo đường', 'đường huyết'],
+        ['huyết áp', 'cao huyết áp', 'tăng huyết áp'],
+        ['parkinson', 'alzheimer', 'sa sút trí tuệ'],
+        ['phục hồi chức năng', 'phục hồi', 'vật lý trị liệu'],
+        ['sau phẫu thuật', 'hậu phẫu', 'mổ'],
+        ['xương khớp', 'viêm khớp', 'gout'],
+        ['loãng xương', 'gãy xương'],
+        ['thần kinh', 'động kinh'],
+        ['ung thư', 'ung bướu'],
+        ['trẻ em', 'trẻ nhỏ', 'trẻ sơ sinh', 'nhi khoa'],
+        ['tim mạch', 'tim', 'nhịp tim'],
+        ['thay băng', 'vết thương', 'chăm sóc vết'],
+        ['chăm sóc tại nhà', 'chăm sóc người', 'hỗ trợ tại nhà'],
+    ];
+    foreach ($diseaseMap as $group) {
+        foreach ($group as $kw) {
+            if (mb_strpos($q, $kw) !== false) {
+                // Lấy keyword đầu tiên của group làm search term
+                $diseaseKeywords[] = $group[0];
+                // Thêm keyword match cụ thể
+                if ($kw !== $group[0]) $diseaseKeywords[] = $kw;
+                break;
+            }
+        }
+    }
+    
+    // Kết hợp với các cụm từ y khoa và từ khóa thô tự do
+    $medPhrases = extractMedicalPhrases($skillsText);
+    $rawKeywords = extractKeywordsFromMessage($skillsText);
+    $allKeywords = array_unique(array_merge($medPhrases, $diseaseKeywords, $rawKeywords));
+
+    try {
+        $allFoundIds = [];
+        $matchedIds  = [];
+        $suggestedIds = [];
+
+        // STEP 1: Tìm bệnh nhân có bài đăng khớp keyword
+        if (!empty($allKeywords)) {
+            $clauses = [];
+            $params  = [];
+            foreach ($allKeywords as $kw) {
+                $like = '%' . $kw . '%';
+                $clauses[] = "(LOWER(p.title) LIKE ? OR LOWER(p.content) LIKE ?)";
+                $params[] = $like;
+                $params[] = $like;
+            }
+            $where = implode(' OR ', $clauses);
+            // Dùng subquery để tránh lỗi MySQL 3065 (DISTINCT + ORDER BY column không trong SELECT)
+            $sql1 = "SELECT user_id FROM (
+                         SELECT p.user_id, MAX(p.created_at) AS max_date
+                         FROM posts p
+                         WHERE p.type = 'recruitment'
+                           AND p.status IN ('open','closed','taken','completed')
+                           AND ($where)
+                         GROUP BY p.user_id
+                     ) AS sub
+                     ORDER BY max_date DESC
+                     LIMIT " . (int)$limit;
+            $st1 = $pdo->prepare($sql1);
+            $st1->execute($params);
+            $matchedIds = $st1->fetchAll(PDO::FETCH_COLUMN);
+            $allFoundIds = $matchedIds;
+        }
+
+        // STEP 2: Fallback — bất kỳ bệnh nhân nào có bài đăng mở
+        $need = $limit - count($matchedIds);
+        if ($need > 0) {
+            $notIn = empty($allFoundIds) ? '' : 'AND p.user_id NOT IN (' . implode(',', array_map('intval', $allFoundIds)) . ')';
+            // Dùng subquery để tránh lỗi MySQL 3065
+            $sql2 = "SELECT user_id FROM (
+                         SELECT p.user_id, MAX(p.created_at) AS max_date
+                         FROM posts p
+                         WHERE p.type = 'recruitment'
+                           AND p.status IN ('open','closed','taken','completed') $notIn
+                         GROUP BY p.user_id
+                     ) AS sub
+                     ORDER BY max_date DESC
+                     LIMIT " . (int)$need;
+            $st2 = $pdo->query($sql2);
+            if ($st2) {
+                $suggestedIds = $st2->fetchAll(PDO::FETCH_COLUMN);
+                $allFoundIds  = array_merge($allFoundIds, $suggestedIds);
+            }
+        }
+
+        // STEP 3: Last resort — bất kỳ bệnh nhân nào (role='patient')
+        $need3 = $limit - count($matchedIds) - count($suggestedIds);
+        if ($need3 > 0) {
+            $notIn3 = empty($allFoundIds) ? '' : 'AND id NOT IN (' . implode(',', array_map('intval', $allFoundIds)) . ')';
+            $sql3 = "SELECT id FROM users WHERE role = 'patient' $notIn3 ORDER BY last_activity DESC LIMIT " . (int)$need3;
+            $st3 = $pdo->query($sql3);
+            if ($st3) {
+                $extra = $st3->fetchAll(PDO::FETCH_COLUMN);
+                $suggestedIds = array_merge($suggestedIds, $extra);
+                $allFoundIds  = array_merge($allFoundIds, $extra);
+            }
+        }
+
+        // STEP 4: Fetch thông tin chi tiết của các bệnh nhân tìm được
+        $fetchDetails = function($ids, $isMatched) use ($pdo) {
+            if (empty($ids)) return [];
+            $result = [];
+            foreach ($ids as $uid) {
+                $uid = (int)$uid;
+                // Lấy info user
+                $stU = $pdo->prepare("SELECT id, name, avatar, location, last_activity FROM users WHERE id = ? LIMIT 1");
+                $stU->execute([$uid]);
+                $u = $stU->fetch(PDO::FETCH_ASSOC);
+                if (!$u) continue;
+
+                // Lấy bài đăng gần nhất
+                $stP = $pdo->prepare("SELECT id, title, area, status FROM posts WHERE user_id = ? AND type='recruitment' ORDER BY created_at DESC LIMIT 1");
+                $stP->execute([$uid]);
+                $post = $stP->fetch(PDO::FETCH_ASSOC);
+
+                // Format avatar
+                $avatar = null;
+                if (!empty($u['avatar'])) {
+                    $av = trim($u['avatar']);
+                    $avatar = (strpos($av, 'http') === 0 || strpos($av, '/') === 0) ? $av : '/' . ltrim($av, '/');
+                }
+
+                // Online check
+                $isOnline = false;
+                if (!empty($u['last_activity'])) {
+                    $ts = strtotime($u['last_activity']);
+                    $isOnline = ($ts && (time() - $ts) < 600);
+                }
+
+                $result[] = [
+                    'id'                 => $uid,
+                    'name'               => $u['name'] ?? 'Bệnh nhân',
+                    'avatar'             => $avatar,
+                    'location'           => $u['location'] ?? '',
+                    'latest_post_title'  => $post ? ($post['title'] ?? '') : '',
+                    'latest_post_id'     => $post ? (int)($post['id'] ?? 0) : 0,
+                    'latest_post_area'   => $post ? ($post['area'] ?? '') : '',
+                    'latest_post_status' => $post ? ($post['status'] ?? '') : '',
+                    'is_online'          => $isOnline,
+                    'is_matched'         => $isMatched,
+                    'profile_url'        => 'view_profile.php?id=' . $uid,
+                    'message_url'        => 'chat.php?user_id=' . $uid,
+                    'post_url'           => ($post && !empty($post['id'])) ? 'view_post.php?id=' . $post['id'] : '',
+                ];
+            }
+            return $result;
+        };
+
+        $matched   = $fetchDetails($matchedIds, true);
+        $suggested = $fetchDetails($suggestedIds, false);
+
+        return [
+            'success'            => true,
+            'matched_patients'   => $matched,
+            'suggested_patients' => $suggested,
+            'has_match'          => !empty($matched),
+        ];
+
+    } catch (Exception $e) {
+        error_log('[AI_GEMINI] findMatchingPatients error: ' . $e->getMessage());
+        return ['success' => false, 'matched_patients' => [], 'suggested_patients' => [], 'has_match' => false];
     }
 }
 
@@ -540,8 +754,10 @@ function extractKeywordsFromMessage($text) {
     $stopWords = [
         'tôi','bạn','họ','chúng','các','của','và','để','với','trong','từ','là','có','được',
         'không','một','những','này','đó','tìm','kiếm','sinh','viên','y','khoa','cần','muốn',
-        'giúp','hỗ','trợ','cho','người','bệnh','bị','đang','tôi','hãy','cho','biết','về',
+        'giúp','hỗ','trợ','cho','người','bệnh','bị','đang','hãy','biết','về',
         'làm','gì','nào','thế','nên','phải','rất','quá','như','vậy','ai','gợi','ý','giới','thiệu',
+        'biện','pháp','đưa','ra','phù','hợp','dựa','vào','bài','viết','đăng','tất','cả','nếu',
+        'yêu','cầu','mô','tả','tiến','hành','trợ','lý','ảo','hệ','thống','kết','nối','tế','trang',
         'find','student','medical','help','me','i','need','want','care','support','please',
     ];
 
@@ -552,7 +768,7 @@ function extractKeywordsFromMessage($text) {
 
     $keywords = [];
     foreach ($words as $w) {
-        if (mb_strlen($w, 'UTF-8') < 3) continue;
+        if (mb_strlen($w, 'UTF-8') < 2) continue;
         if (in_array($w, $stopWords, true)) continue;
         $keywords[] = $w;
     }
@@ -564,13 +780,13 @@ function extractKeywordsFromMessage($text) {
  * Only returns a post if it truly matches the user's specific condition.
  * Returns ['post_id', 'post_title', 'post_snippet', 'post_url'] or null.
  */
-function findBestMatchingPost($studentId, $medicalPhrases) {
+function findBestMatchingPost($studentId, $keywords) {
     global $pdo;
-    if (empty($medicalPhrases)) return null;
+    if (empty($keywords)) return null;
     try {
         $clauses = [];
         $params  = [];
-        foreach ($medicalPhrases as $phrase) {
+        foreach ($keywords as $phrase) {
             $like = '%' . $phrase . '%';
             $clauses[] = "(LOWER(p.title) LIKE ? OR LOWER(p.content) LIKE ?)";
             $params[] = $like;
@@ -580,7 +796,8 @@ function findBestMatchingPost($studentId, $medicalPhrases) {
         $sql = "
             SELECT p.id, p.title, p.content
             FROM posts p
-            WHERE p.status = 'open'
+            WHERE p.status IN ('open','closed','completed','taken','inactive')
+              AND p.type = 'application'
               AND (" . implode(' OR ', $clauses) . ")
               AND p.user_id = ?
             ORDER BY p.created_at DESC
@@ -590,7 +807,37 @@ function findBestMatchingPost($studentId, $medicalPhrases) {
         $stmt->execute($params);
         $post = $stmt->fetch();
         if (!$post) return null;
-        // Build short snippet (first 100 chars of content)
+        // Build short snippet (first 120 chars of content)
+        $snippet = mb_substr(strip_tags($post['content']), 0, 120, 'UTF-8');
+        if (mb_strlen(strip_tags($post['content']), 'UTF-8') > 120) $snippet .= '...';
+        return [
+            'post_id'      => (int)$post['id'],
+            'post_title'   => $post['title'],
+            'post_snippet' => $snippet,
+            'post_url'     => 'view_post.php?id=' . $post['id'],
+        ];
+    } catch (Exception $e) {
+        return null;
+    }
+}
+
+function getLatestApplicationPost($studentId) {
+    global $pdo;
+    try {
+        $sql = "
+            SELECT p.id, p.title, p.content
+            FROM posts p
+            WHERE p.status IN ('open','closed','completed','taken','inactive')
+              AND p.type = 'application'
+              AND p.user_id = ?
+            ORDER BY p.created_at DESC
+            LIMIT 1
+        ";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([(int)$studentId]);
+        $post = $stmt->fetch();
+        if (!$post) return null;
+        // Build short snippet (first 120 chars of content)
         $snippet = mb_substr(strip_tags($post['content']), 0, 120, 'UTF-8');
         if (mb_strlen(strip_tags($post['content']), 'UTF-8') > 120) $snippet .= '...';
         return [
@@ -606,7 +853,7 @@ function findBestMatchingPost($studentId, $medicalPhrases) {
 
 /**
  * Find matching students directly via DB (no HTTP round-trip).
- * Uses compound medical phrases for accurate matching.
+ * Uses compound medical phrases + raw keywords for accurate matching.
  * Separates truly matched students from fallback suggestions.
  *
  * Returns:
@@ -617,8 +864,10 @@ function findBestMatchingPost($studentId, $medicalPhrases) {
 function findMatchingStudents($specialty, $symptomText, $limit = 3) {
     global $pdo;
 
-    // Extract compound medical phrases (e.g. "đau bụng" as one unit, not "đau" + "bụng")
-    $medicalPhrases = extractMedicalPhrases($symptomText);
+    // Extract compound medical phrases AND single meaningful keywords
+    $medPhrases = extractMedicalPhrases($symptomText);
+    $rawKeywords = extractKeywordsFromMessage($symptomText);
+    $allKeywords = array_unique(array_merge($medPhrases, $rawKeywords));
 
     try {
         $allFoundIds     = [];
@@ -641,11 +890,11 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
             return $st->fetchAll(PDO::FETCH_ASSOC);
         };
 
-        // ── Step 1a: Match by compound medical phrases (STRICT — most accurate) ──
-        if (!empty($medicalPhrases)) {
+        // ── Step 1a: Match by medical phrases & keywords (STRICT — most accurate) ──
+        if (!empty($allKeywords)) {
             $clauses = [];
             $params  = [];
-            foreach ($medicalPhrases as $phrase) {
+            foreach ($allKeywords as $phrase) {
                 $like = '%' . $phrase . '%';
                 $clauses[] = "LOWER(p.title) LIKE ?";              $params[] = $like;
                 $clauses[] = "LOWER(p.content) LIKE ?";            $params[] = $like;
@@ -653,7 +902,7 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
             }
             $where = implode(' OR ', $clauses);
             $sql1 = "SELECT DISTINCT u.id FROM users u
-                     LEFT JOIN posts p ON p.user_id = u.id AND p.status IN ('open','closed','completed')
+                     LEFT JOIN posts p ON p.user_id = u.id AND p.status IN ('open','closed','completed','taken','inactive')
                      WHERE u.role = 'student' AND ($where)
                      LIMIT " . (int)$limit;
             $st1 = $pdo->prepare($sql1);
@@ -665,11 +914,11 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
             }
         }
 
-        // ── Step 1b: If no compound match, try specialty name in posts/bio ──
+        // ── Step 1b: If no keyword match, try specialty name in posts/bio ──
         if (empty($matchedRows) && !empty($specialty)) {
             $like = '%' . mb_strtolower($specialty, 'UTF-8') . '%';
             $sql1b = "SELECT DISTINCT u.id FROM users u
-                      LEFT JOIN posts p ON p.user_id = u.id AND p.status IN ('open','closed','completed')
+                      LEFT JOIN posts p ON p.user_id = u.id AND p.status IN ('open','closed','completed','taken','inactive')
                       WHERE u.role = 'student' AND (
                           LOWER(p.title) LIKE ? OR LOWER(p.content) LIKE ? OR
                           LOWER(COALESCE(u.bio,'')) LIKE ?
@@ -722,7 +971,7 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
         }
 
         // ── Build result arrays ──────────────────────────────────────────────
-        $buildEntries = function($rows, $useMatchedPost) use ($medicalPhrases) {
+        $buildEntries = function($rows, $useMatchedPost) use ($allKeywords) {
             $result = [];
             foreach ($rows as $s) {
                 $avatar = null;
@@ -748,16 +997,21 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
                     'rating_count' => (int)($s['rating_count'] ?? 0),
                     'is_online'    => $isOnline,
                     'verified'     => !empty($s['verified']),
+                    'is_matched'   => $useMatchedPost,
                     'profile_url'  => 'view_profile.php?id=' . $s['id'],
-                    'message_url'  => 'view_messages.php?user=' . $s['id'],
+                    'message_url'  => 'chat.php?user_id=' . $s['id'],
                 ];
 
-                // Only show matched_post for truly matched students using compound phrases
-                if ($useMatchedPost && !empty($medicalPhrases)) {
-                    $matchedPost = findBestMatchingPost((int)$s['id'], $medicalPhrases);
-                    if ($matchedPost) {
-                        $entry['matched_post'] = $matchedPost;
-                    }
+                // Tìm bài đăng phù hợp theo từ khóa, hoặc bài đăng ứng tuyển mới nhất làm fallback
+                $post = null;
+                if (!empty($allKeywords)) {
+                    $post = findBestMatchingPost((int)$s['id'], $allKeywords);
+                }
+                if (!$post) {
+                    $post = getLatestApplicationPost((int)$s['id']);
+                }
+                if ($post) {
+                    $entry['matched_post'] = $post;
                 }
                 $result[] = $entry;
             }
@@ -773,7 +1027,7 @@ function findMatchingStudents($specialty, $symptomText, $limit = 3) {
             'matched_students'   => $matched,
             'suggested_students' => $suggested,
             'has_match'          => !empty($matched),
-            'keywords'           => $medicalPhrases,
+            'keywords'           => $allKeywords,
         ];
 
     } catch (Exception $e) {
@@ -820,9 +1074,9 @@ function getLocalFallbackResponse($message, $userRole) {
     }
 
     // Tìm việc làm / bệnh nhân (dành cho sinh viên)
-    if (preg_match('/tìm bệnh nhân|tìm việc|kiếm việc|việc làm|tuyển dụng/ui', $q)) {
+    if (preg_match('/tìm bệnh nhân|tìm việc|kiếm việc|việc làm|tuyển dụng|tìm ca|nhận ca|ca bệnh|ca chăm sóc/ui', $q)) {
         if ($userRole === 'student') {
-            return "Để tìm bệnh nhân/việc làm phù hợp:\n1. Xem danh sách tin tuyển dụng ở trang chủ hoặc trên bảng điều khiển của bạn.\n2. Lọc theo chuyên khoa và khu vực phù hợp với thế mạnh của bạn.\n3. Nhấp vào bài đăng tuyển dụng để xem chi tiết và nhấn 'Ứng tuyển' hoặc 'Nhắn tin' trao đổi với bệnh nhân.\n\nTôi cũng sẽ tìm kiếm các tin tuyển dụng đang mở trong hệ thống và hiển thị ngay dưới đây nếu có.";
+            return "Để tìm bệnh nhân/việc làm phù hợp:\n1. Xem danh sách tin tuyển dụng ở trang chủ hoặc trên bảng điều khiển của bạn.\n2. Lọc theo chuyên khoa và khu vực phù hợp với thế mạnh của bạn.\n3. Nhấp vào bài đăng tuyển dụng để xem chi tiết và nhấn 'Ứng tuyển' hoặc 'Nhắn tin' trao đổi với bệnh nhân.\n\nTôi cũng đã tìm kiếm các bệnh nhân và tin đăng phù hợp với mô tả của bạn trong hệ thống và hiển thị ngay bên dưới.";
         }
     }
     
@@ -853,7 +1107,22 @@ function getLocalFallbackResponse($message, $userRole) {
     
     // Sức khỏe (Đau đầu, sốt, ho, đau bụng...)
     if (detectMedicalSymptom($message)) {
-        return "Tôi ghi nhận bạn đang gặp triệu chứng sức khỏe. Do kết nối AI tạm thời gián đoạn, tôi khuyên bạn nên:\n1. Nghỉ ngơi và theo dõi sát sao tình trạng cơ thể.\n2. Nếu có dấu hiệu khẩn cấp (khó thở dữ dội, đau ngực, sốt quá cao), hãy gọi ngay **115** hoặc đến cơ sở y tế gần nhất.\n3. Đối với chăm sóc hỗ trợ tại nhà, bạn có thể xem danh sách sinh viên y khoa bên dưới hoặc đăng tin tìm kiếm hỗ trợ.";
+        $remedy = "Nghỉ ngơi, theo dõi sát sao tình trạng cơ thể và uống đủ nước.";
+        if (preg_match('/đau\s*chân|đau\s*tay|đau\s*gối|đau\s*khớp|loãng\s*xương/ui', $q)) {
+            $remedy = "Hạn chế vận động mạnh hay chịu lực lên vùng bị đau, chườm đá/lạnh 15-20 phút nếu có sưng, kê cao tay/chân khi nằm nghỉ.";
+        } elseif (preg_match('/sốt|nóng/ui', $q)) {
+            $remedy = "Uống nhiều nước hoặc bù nước oresol, lau mát cơ thể bằng nước ấm (trán, nách, bẹn), mặc quần áo thông thoáng, uống thuốc hạ sốt Paracetamol đúng liều lượng nếu sốt trên 38.5 độ.";
+        } elseif (preg_match('/đau\s*đầu|nhức\s*đầu/ui', $q)) {
+            $remedy = "Nghỉ ngơi trong phòng yên tĩnh, thiếu ánh sáng mạnh, massage nhẹ nhàng vùng thái dương và cổ gáy, uống đủ nước và tránh căng thẳng.";
+        } elseif (preg_match('/ho|viêm\s*họng|đau\s*họng/ui', $q)) {
+            $remedy = "Súc miệng bằng nước muối sinh lý ấm nhiều lần trong ngày, giữ ấm cổ họng, uống nước ấm pha mật ong chanh, tránh nước đá lạnh.";
+        } elseif (preg_match('/đau\s*bụng|khó\s*tiêu|đầy\s*bụng/ui', $q)) {
+            $remedy = "Nằm nghỉ ngơi, chườm ấm vùng bụng, uống nước gừng ấm, ăn thức ăn lỏng dễ tiêu (cháo, súp), tránh đồ ăn dầu mỡ hay chua cay.";
+        } elseif (preg_match('/tai\s*biến|đột\s*quỵ|tê\s*liệt/ui', $q)) {
+            $remedy = "Đặt người bệnh nằm nghiêng an toàn, nới lỏng quần áo, tuyệt đối không tự ý cho ăn uống hay uống thuốc gì, chuẩn bị phương tiện đưa đi viện cấp cứu khẩn cấp.";
+        }
+
+        return "🩺 **Trợ lý Y tế khuyên bạn:**\nĐối với tình trạng hiện tại, một số biện pháp chăm sóc tại nhà bạn có thể áp dụng:\n- **Biện pháp:** $remedy\n- **Theo dõi:** Nếu có các triệu chứng khẩn cấp (khó thở, đau ngực dữ dội, sốt cao không hạ, co giật, yếu liệt chi đột ngột), hãy gọi ngay cấp cứu **115** hoặc đến cơ sở y tế gần nhất.\n\nTôi cũng đã tìm kiếm và gợi ý các sinh viên y khoa phù hợp hỗ trợ chăm sóc sức khỏe cho bạn dưới đây. Bạn cũng có thể chủ động tìm kiếm và lọc danh sách tại: [Tìm sinh viên phù hợp](dashboard_patient.php).";
     }
     
     // Mặc định
@@ -944,6 +1213,7 @@ if ($userId) {
             $stmt = $pdo->prepare("SELECT role, content as text, source FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 30");
             $stmt->execute([$conversationId]);
             $switchedHistory = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            enrichHistoryWithMatches($switchedHistory, $userRole, $userId);
             echo json_encode(['success' => true, 'history' => $switchedHistory, 'conversation_id' => $conversationId]);
             exit;
         }
@@ -952,9 +1222,51 @@ if ($userId) {
             $stmt = $pdo->prepare("SELECT role, content as text, source FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 30");
             $stmt->execute([$conversationId]);
             $loadedHistory = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            enrichHistoryWithMatches($loadedHistory, $userRole, $userId);
             echo json_encode(['success' => true, 'history' => $loadedHistory, 'conversation_id' => $conversationId]);
             exit;
         }
+
+function enrichHistoryWithMatches(&$historyList, $userRole, $userId) {
+    if (empty($historyList)) return;
+    for ($i = 0; $i < count($historyList); $i++) {
+        // Tìm câu trả lời model có câu hỏi user liền trước nó
+        if ($historyList[$i]['role'] === 'model' && $i > 0 && $historyList[$i-1]['role'] === 'user') {
+            $userMsg = $historyList[$i - 1]['text'];
+            
+            if ($userRole === 'patient') {
+                $studentSearch = detectStudentSearchIntent($userMsg);
+                if ($studentSearch['intent']) {
+                    $foundData = findMatchingStudents(
+                        $studentSearch['specialty'],
+                        $studentSearch['symptom_text'],
+                        3
+                    );
+                    if ($foundData !== null) {
+                        $historyList[$i]['students'] = [
+                            'specialty'          => $foundData['specialty'],
+                            'matched_students'   => $foundData['matched_students'],
+                            'suggested_students' => $foundData['suggested_students'],
+                            'has_match'          => $foundData['has_match'],
+                        ];
+                    }
+                }
+            } elseif ($userRole === 'student') {
+                $patientSearch = detectPatientSearchIntent($userMsg);
+                if ($patientSearch['intent']) {
+                    $foundRec = findMatchingRecruitments($patientSearch['skills_text'], $userId, 3);
+                    if ($foundRec !== null && $foundRec['success']) {
+                        $historyList[$i]['patients_for_student'] = [
+                            'matched_posts'   => $foundRec['matched_posts'],
+                            'suggested_posts' => $foundRec['suggested_posts'],
+                            'has_match'       => $foundRec['has_match'],
+                        ];
+                    }
+                }
+            }
+        }
+    }
+}
 
         // Lấy lịch sử hội thoại từ DB (tối đa 20 tin nhắn gần nhất)
         $stmt = $pdo->prepare("SELECT role, content as text FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 20");
@@ -979,7 +1291,9 @@ if (!$userId) {
         exit;
     }
     if ($action === 'load') {
-        echo json_encode(['success' => true, 'history' => $_SESSION['ai_history'], 'conversation_id' => 'session']);
+        $hist = $_SESSION['ai_history'];
+        enrichHistoryWithMatches($hist, $userRole, $userId);
+        echo json_encode(['success' => true, 'history' => $hist, 'conversation_id' => 'session']);
         exit;
     }
     if ($action === 'list') {
@@ -1000,7 +1314,9 @@ if (!$userId) {
         exit;
     }
     if ($action === 'switch_session') {
-        echo json_encode(['success' => true, 'history' => $_SESSION['ai_history'], 'conversation_id' => 'session']);
+        $hist = $_SESSION['ai_history'];
+        enrichHistoryWithMatches($hist, $userRole, $userId);
+        echo json_encode(['success' => true, 'history' => $hist, 'conversation_id' => 'session']);
         exit;
     }
     $history = $_SESSION['ai_history'];
@@ -1077,6 +1393,7 @@ $systemStats";
 - Đối tượng là **Bệnh nhân hoặc người nhà bệnh nhân**:
   + Dùng giọng văn ân cần, ấm áp, ngôn từ phổ thông dễ hiểu, giải thích cặn kẽ và tránh các thuật ngữ y học quá sâu xa gây hoang mang.
   + Hướng dẫn bệnh nhân cách đăng tin tuyển dụng tìm sinh viên chăm sóc hoặc duyệt việc bằng đường dẫn Markdown chuẩn:
+    * Chủ động tìm kiếm, lọc danh sách sinh viên phù hợp: [Tìm sinh viên phù hợp](dashboard_patient.php)
     * Đăng tin tuyển dụng tìm sinh viên chăm sóc: [Đăng tin tìm sinh viên](create_recruitment.php)
     * Xem bảng điều khiển của bệnh nhân: [Bảng điều khiển của tôi](dashboard_patient.php)
     * Quản lý các lịch hẹn y tế: [Lịch hẹn của tôi](assignment_history.php)";
@@ -1148,7 +1465,7 @@ Bạn có cần tôi hỗ trợ hướng dẫn thao tác gì trên hệ thống 
 /**
  * Gọi Google Gemini API
  */
-function callGeminiAPI($message, $history, $systemPrompt) {
+function callGeminiAPI($message, $history, $systemPrompt, $databasePromptAddition = "") {
     $apiKey = defined('GEMINI_API_KEY') ? GEMINI_API_KEY : '';
     
     // Kiểm tra API key hợp lệ
@@ -1168,10 +1485,16 @@ function callGeminiAPI($message, $history, $systemPrompt) {
         ];
     }
     
+    // Đính kèm dữ liệu đối sánh trực tiếp vào tin nhắn cuối để AI chú ý hơn
+    $realUserPrompt = $message;
+    if (!empty($databasePromptAddition)) {
+        $realUserPrompt .= "\n\n[HỆ THỐNG ĐỐI SÁNH DỮ LIỆU THỜI GIAN THỰC]\n" . $databasePromptAddition . "\n(Yêu cầu bắt buộc: Đọc thông tin trên và chèn các liên kết Markdown tương ứng vào câu trả lời của bạn.)";
+    }
+
     // Thêm tin nhắn mới
     $contents[] = [
         'role' => 'user',
-        'parts' => [['text' => $message]]
+        'parts' => [['text' => $realUserPrompt]]
     ];
 
     $payload = [
@@ -1402,8 +1725,99 @@ Chỉ trả về JSON hợp lệ, không thêm text ngoài.";
     exit;
 }
 
-// Detect student search intent BEFORE calling AI
+// 1. Detect search intents before calling AI
 $studentSearch = detectStudentSearchIntent($message);
+$patientSearch = detectPatientSearchIntent($message);
+
+$studentsData = null;
+$recruitmentsData = null;
+$patientsData = null;
+$databasePromptAddition = "";
+
+// 2. Query database for matching entries to feed into Gemini prompt
+if ($userRole === 'patient' && $studentSearch['intent']) {
+    $foundData = findMatchingStudents(
+        $studentSearch['specialty'],
+        $studentSearch['symptom_text'],
+        3
+    );
+    if ($foundData !== null) {
+        $studentsData = [
+            'specialty'          => $foundData['specialty'],
+            'matched_students'   => $foundData['matched_students'],
+            'suggested_students' => $foundData['suggested_students'],
+            'has_match'          => $foundData['has_match'],
+        ];
+        
+        $databasePromptAddition = "\n\n=== DANH SÁCH SINH VIÊN & BÀI ĐĂNG PHÙ HỢP THỰC TẾ TRÊN HỆ THỐNG ===\n";
+        if (!empty($foundData['matched_students'])) {
+            foreach ($foundData['matched_students'] as $s) {
+                $databasePromptAddition .= "- Sinh viên: {$s['name']} (Trường: {$s['school']}). Đường dẫn nhắn tin: [Nhắn tin cho {$s['name']}](chat.php?user_id={$s['id']}). Đường dẫn hồ sơ: [Xem Hồ sơ](view_profile.php?id={$s['id']}).\n";
+                if (!empty($s['matched_post'])) {
+                    $databasePromptAddition .= "  + Bài đăng ứng tuyển khớp: \"{$s['matched_post']['post_title']}\" - Đường dẫn bài đăng: [Xem bài đăng ứng tuyển]({$s['matched_post']['post_url']})\n";
+                }
+            }
+        }
+        if (!empty($foundData['suggested_students'])) {
+            $databasePromptAddition .= "\nSinh viên gợi ý khác (nếu không có sinh viên khớp hoàn toàn):\n";
+            foreach ($foundData['suggested_students'] as $s) {
+                $databasePromptAddition .= "- Sinh viên: {$s['name']} (Trường: {$s['school']}). Đường dẫn nhắn tin: [Nhắn tin cho {$s['name']}](chat.php?user_id={$s['id']}). Đường dẫn hồ sơ: [Xem Hồ sơ](view_profile.php?id={$s['id']}).\n";
+                if (!empty($s['matched_post'])) {
+                    $databasePromptAddition .= "  + Bài đăng ứng tuyển: \"{$s['matched_post']['post_title']}\" - Đường dẫn bài đăng: [Xem bài đăng ứng tuyển]({$s['matched_post']['post_url']})\n";
+                }
+            }
+        }
+    }
+} elseif ($userRole === 'student' && $patientSearch['intent']) {
+    // Tìm bài đăng tuyển dụng phù hợp
+    $foundRec = findMatchingRecruitments($patientSearch['skills_text'], $userId, 3);
+    if ($foundRec !== null && $foundRec['success']) {
+        $recruitmentsData = [
+            'matched_posts'   => $foundRec['matched_posts'],
+            'suggested_posts' => $foundRec['suggested_posts'],
+            'has_match'       => $foundRec['has_match'],
+        ];
+    }
+    // Tìm patient profiles phù hợp
+    $foundPat = findMatchingPatients($patientSearch['skills_text'], $userId, 3);
+    if ($foundPat !== null && $foundPat['success']) {
+        $patientsData = [
+            'matched_patients'   => $foundPat['matched_patients'],
+            'suggested_patients' => $foundPat['suggested_patients'],
+            'has_match'          => $foundPat['has_match'],
+        ];
+    }
+
+    if ($patientsData !== null) {
+        $databasePromptAddition = "\n\n=== DANH SÁCH BỆNH NHÂN & TIN TUYỂN DỤNG THỰC TẾ TRÊN HỆ THỐNG ===\n";
+        if (!empty($patientsData['matched_patients'])) {
+            foreach ($patientsData['matched_patients'] as $p) {
+                if ($p['latest_post_id'] > 0) {
+                    $databasePromptAddition .= "- Bệnh nhân: {$p['name']} (Khu vực: {$p['latest_post_area']}). Tin tuyển dụng khớp: \"{$p['latest_post_title']}\". Đường dẫn bài đăng: [Xem bài đăng tuyển dụng]({$p['post_url']}) hoặc [Nhắn tin](chat.php?user_id={$p['id']}).\n";
+                }
+            }
+        }
+        if (!empty($patientsData['suggested_patients'])) {
+            $databasePromptAddition .= "\nTin tuyển dụng gợi ý khác (nếu không có tin khớp hoàn toàn):\n";
+            foreach ($patientsData['suggested_patients'] as $p) {
+                if ($p['latest_post_id'] > 0) {
+                    $databasePromptAddition .= "- Bệnh nhân gợi ý: {$p['name']} (Khu vực: {$p['latest_post_area']}). Tin tuyển dụng: \"{$p['latest_post_title']}\". Đường dẫn bài đăng: [Xem bài đăng tuyển dụng]({$p['post_url']}) hoặc [Nhắn tin](chat.php?user_id={$p['id']}).\n";
+                }
+            }
+        }
+    }
+}
+
+// 3. Inject matching database records into systemPrompt so Gemini can read and link them directly
+if (!empty($databasePromptAddition)) {
+    $systemPrompt .= "
+=== HƯỚNG DẪN ĐẶC BIỆT VỀ ĐỐI SÁNH DỮ LIỆU THỜI GIAN THỰC ===
+Dưới đây là danh sách bài đăng thực tế được truy vấn trực tiếp từ cơ sở dữ liệu hệ thống Kết nối Y tế khớp với yêu cầu của người dùng. Bạn PHẢI:
+1. Đọc và phân tích kỹ danh sách này để giới thiệu trực tiếp các sinh viên/bệnh nhân phù hợp trong nội dung phản hồi văn bản của bạn.
+2. BẮT BUỘC chèn chính xác các đường dẫn Markdown sẵn có dưới dạng [Tên bài đăng/Hồ sơ](đường_dẫn) để người dùng có thể nhấn vào và di chuyển trực tiếp đến trang đó (ví dụ: [Xem bài đăng tuyển dụng](view_post.php?id=...) hoặc [Nhắn tin](chat.php?user_id=...)). Không tự chế thêm đường dẫn không có sẵn.
+3. Nếu danh sách trống hoặc không có thông tin phù hợp, hãy ghi nhận và khuyên người dùng tự tìm kiếm bằng các công cụ lọc trên hệ thống.
+" . $databasePromptAddition;
+}
 
 // Lưu tin nhắn user vào DB hoặc Session
 if ($userId && $conversationId) {
@@ -1421,7 +1835,7 @@ if ($userId && $conversationId) {
 }
 
 // Thử Gemini trước với lịch sử hội thoại đã có
-$result = callGeminiAPI($message, $history, $systemPrompt);
+$result = callGeminiAPI($message, $history, $systemPrompt, $databasePromptAddition);
 
 if ($result['success']) {
     $reply = $result['text'];
@@ -1467,39 +1881,6 @@ if ($userId && $conversationId) {
 // Kiểm tra xem phản hồi có bị chặn/lạc đề bởi AI hoặc Fallback hay không
 $isBlockedResponse = (strpos($reply, '⚠️ **Thông báo:**') !== false);
 
-// Nếu user mô tả triệu chứng hoặc tìm sinh viên → truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
-$studentsData = null;
-if ($userRole === 'patient' && $studentSearch['intent'] && !$isBlockedResponse) {
-    $foundData = findMatchingStudents(
-        $studentSearch['specialty'],
-        $studentSearch['symptom_text'],
-        3
-    );
-    if ($foundData !== null) {
-        $studentsData = [
-            'specialty'          => $foundData['specialty'],
-            'matched_students'   => $foundData['matched_students'],
-            'suggested_students' => $foundData['suggested_students'],
-            'has_match'          => $foundData['has_match'],
-        ];
-    }
-}
-
-// Nếu student mô tả kỹ năng hoặc tìm bệnh nhân → truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
-$recruitmentsData = null;
-if ($userRole === 'student' && !$isBlockedResponse) {
-    $patientSearch = detectPatientSearchIntent($message);
-    if ($patientSearch['intent']) {
-        $foundData = findMatchingRecruitments($patientSearch['skills_text'], $userId, 3);
-        if ($foundData !== null && $foundData['success']) {
-            $recruitmentsData = [
-                'matched_posts'   => $foundData['matched_posts'],
-                'suggested_posts' => $foundData['suggested_posts'],
-                'has_match'       => $foundData['has_match'],
-            ];
-        }
-    }
-}
 
 // Nếu admin hỏi về duyệt hồ sơ / danh sách chờ -> truy vấn DB (chỉ chạy khi không bị chặn/lạc đề)
 $adminData = null;
@@ -1547,6 +1928,9 @@ if ($studentsData !== null) {
 }
 if ($recruitmentsData !== null) {
     $response['recruitments'] = $recruitmentsData;
+}
+if ($patientsData !== null) {
+    $response['patients_for_student'] = $patientsData;
 }
 if ($adminData !== null) {
     $response['admin_data'] = $adminData;

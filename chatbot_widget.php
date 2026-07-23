@@ -375,6 +375,17 @@ $chatbot_responses = [
     margin-bottom: 0;
 }
 
+.message-content a {
+    color: #2563eb;
+    text-decoration: underline;
+    font-weight: 600;
+}
+
+.chatbot-message.user .message-content a {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
 .message-content ul {
     margin: 0.5rem 0;
     padding-left: 1.25rem;
@@ -512,9 +523,101 @@ $chatbot_responses = [
         height: 56px;
     }
 }
+
+/* Inline card styles for floating chatbot widget (giống hệt trang full-screen nhưng thu nhỏ gọn gàng) */
+.student-cards-wrap { margin-top:.75rem; width: 100%; text-align: left; box-sizing: border-box !important; }
+.student-cards-label { font-size:.72rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; margin-bottom:.4rem; box-sizing: border-box !important; }
+.student-card-mini {
+  display:flex; flex-direction: column; gap:.5rem;
+  background:linear-gradient(135deg,#f8fafc,#eff6ff);
+  border:1px solid #bfdbfe; border-radius:12px;
+  padding:.65rem; margin-bottom:.5rem;
+  transition:all .2s ease; width: 100%;
+  box-sizing: border-box !important;
+}
+.student-card-mini:hover { background:linear-gradient(135deg,#eff6ff,#dbeafe); transform:translateX(3px); box-shadow:0 4px 16px rgba(37,99,235,.1); }
+.student-card-main { display:flex; align-items:center; gap:.5rem; width:100%; flex-wrap: wrap !important; box-sizing: border-box !important; }
+.student-mini-avatar {
+  width:38px; height:38px; border-radius:10px;
+  background:linear-gradient(135deg,#dbeafe,#bfdbfe);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.1rem; flex-shrink:0; overflow:hidden; position:relative;
+  box-sizing: border-box !important;
+}
+.student-mini-avatar img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
+.online-badge-lg { position:absolute; bottom:-1px; right:-1px; width:10px; height:10px; background:#22c55e; border-radius:50%; border:2px solid #fff; }
+.student-mini-info { flex:1; min-width:0; box-sizing: border-box !important; }
+.student-mini-name { font-size:.82rem; font-weight:700; color:#1e293b; line-height: 1.2; }
+.student-mini-school { font-size:.7rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top: 1px; }
+.student-mini-rating { font-size:.7rem; color:#f59e0b; margin-top: 1px; }
+.student-mini-actions { display:flex; gap:.4rem; width: 100% !important; margin-top: 0.25rem; box-sizing: border-box !important; }
+.student-mini-actions .s-btn { flex: 1 !important; justify-content: center !important; }
+.matched-post-box {
+  width:100%; margin-top:.25rem;
+  background:linear-gradient(135deg,#fefce8,#fef9c3);
+  border:1px solid #fde68a; border-radius:8px;
+  padding:.45rem .6rem; font-size:.7rem; box-sizing: border-box !important;
+}
+.matched-post-label { font-weight:700; color:#92400e; margin-bottom:.15rem; display:flex; align-items:center; gap:.25rem; }
+.matched-post-title { font-weight:600; color:#1e293b; margin-bottom:.15rem; }
+.matched-post-snippet { color:#475569; line-height:1.4; }
+.matched-post-link { display:inline-flex; align-items:center; gap:.2rem; margin-top:.3rem; color:#2563eb; font-weight:600; text-decoration:none; font-size:.68rem; }
+.matched-post-link:hover { text-decoration:underline; }
+.s-btn {
+  padding:.35rem .5rem; border-radius:8px; border:none;
+  font-size:.7rem; font-weight:600; cursor:pointer; transition:all .2s;
+  text-decoration:none; display:inline-flex; align-items:center; gap:.2rem;
+  box-sizing: border-box !important;
+}
+.s-btn.profile { background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; }
+.s-btn.profile:hover { background:#2563eb; color:#fff; }
+.s-btn.msg { background:#0ea5e9; color:#fff; }
+.s-btn.msg:hover { background:#0284c7; }
+.s-btn.post-btn { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+.s-btn.post-btn:hover { background:#f59e0b; color:#fff; }
+.no-students-note { font-size:.75rem; color:#94a3b8; font-style:italic; }
+
+/* Patient cards for student AI — màu xanh lá/emerald */
+.patient-card-mini {
+  display:flex; flex-direction: column; gap:.5rem;
+  background:linear-gradient(135deg,#f0fdf4,#dcfce7);
+  border:1px solid #86efac; border-radius:12px;
+  padding:.65rem; margin-bottom:.5rem;
+  transition:all .2s ease; width: 100%;
+  box-sizing: border-box !important;
+}
+.patient-card-mini:hover { background:linear-gradient(135deg,#dcfce7,#bbf7d0); transform:translateX(3px); box-shadow:0 4px 16px rgba(16,185,129,.12); }
+.patient-mini-avatar {
+  width:38px; height:38px; border-radius:10px;
+  background:linear-gradient(135deg,#d1fae5,#a7f3d0);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.1rem; flex-shrink:0; overflow:hidden; position:relative;
+  box-sizing: border-box !important;
+}
+.patient-mini-avatar img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
+.patient-mini-name { font-size:.82rem; font-weight:700; color:#064e3b; line-height: 1.2; }
+.patient-mini-loc { font-size:.7rem; color:#047857; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top: 1px; }
+.patient-mini-post { font-size:.7rem; color:#374151; font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top: 1px; }
+.patient-post-open  { color:#16a34a; font-weight:700; font-size:.65rem; background:#dcfce7; padding:.1rem .3rem; border-radius:4px; }
+.patient-post-taken { color:#7c3aed; font-weight:700; font-size:.65rem; background:#ede9fe; padding:.1rem .3rem; border-radius:4px; }
+.s-btn.patient-view { background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; }
+.s-btn.patient-view:hover { background:#10b981; color:#fff; }
+.s-btn.patient-post { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+.s-btn.patient-post:hover { background:#f59e0b; color:#fff; }
+
+.source-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.62rem;padding:.15rem .4rem;border-radius:20px;margin-top:.4rem;}
+.source-badge.gemini{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3);}
+.source-badge.fallback{background:rgba(100,116,139,.15);color:#94a3b8;border:1px solid rgba(100,116,139,.3);}
 </style>
 
 <script>
+// Load marked.js dynamically if not present
+if (typeof marked === 'undefined') {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/marked/marked.min.js';
+    document.head.appendChild(script);
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const widget = document.getElementById('chatbot-widget');
     const toggle = document.getElementById('chatbot-toggle');
@@ -536,26 +639,21 @@ document.addEventListener('DOMContentLoaded', function() {
         widget.classList.remove('active');
     });
     
-    // Find response based on keywords
-    function findResponse(message) {
-        const lowerMessage = message.toLowerCase().trim();
-        
-        for (const key in responses) {
-            const item = responses[key];
-            if (item.keywords) {
-                for (const keyword of item.keywords) {
-                    if (lowerMessage.includes(keyword)) {
-                        return item.response;
-                    }
-                }
-            }
-        }
-        
-        return defaultResponse;
+    // Format text with marked or simple fallback
+    function formatText(t){
+      if (typeof marked !== 'undefined') {
+        return marked.parse(t);
+      }
+      return t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>').replace(/•/g,'<br>•');
     }
     
-    // Add message to chat
-    function addMessage(content, isUser = false) {
+    function escHtml(s){
+      if(!s)return '';
+      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+    }
+
+    // Add message with structured cards support
+    function addMessage(content, isUser = false, source = null, studentsData = null, recruitmentsData = null, adminData = null, patientsForStudentData = null) {
         const messageDiv = document.createElement('div');
         messageDiv.className = 'chatbot-message ' + (isUser ? 'user' : 'bot');
         
@@ -565,16 +663,402 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const contentDiv = document.createElement('div');
         contentDiv.className = 'message-content';
-        contentDiv.innerHTML = '<p>' + content + '</p>';
+        contentDiv.innerHTML = formatText(content);
+        
+        if (!isUser && source) {
+            const b = document.createElement('span');
+            b.className = 'source-badge ' + (source === 'gemini' ? 'gemini' : 'fallback');
+            b.innerHTML = source === 'gemini' ? '<i class="bi bi-stars"></i> Gemini AI' : '<i class="bi bi-cpu"></i> Trợ lý nội bộ';
+            contentDiv.appendChild(b);
+        }
         
         messageDiv.appendChild(avatar);
         messageDiv.appendChild(contentDiv);
         messagesContainer.appendChild(messageDiv);
         
+        // Append cards directly to messagesContainer (below the bubble, occupying full widget width)
+        if (!isUser && studentsData) {
+            messagesContainer.appendChild(renderStudentCards(studentsData));
+        }
+        if (!isUser && recruitmentsData) {
+            messagesContainer.appendChild(renderRecruitmentCards(recruitmentsData));
+        }
+        if (!isUser && patientsForStudentData) {
+            messagesContainer.appendChild(renderPatientCards(patientsForStudentData));
+        }
+        if (!isUser && adminData) {
+            messagesContainer.appendChild(renderAdminActionCards(adminData));
+        }
+        
         // Scroll to bottom
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
     
+    // Cards rendering helpers (giống hệt ai_assistant.php)
+    function renderStudentCards(sd){
+      const wrap=document.createElement('div');wrap.className='student-cards-wrap';
+      const spec=sd.specialty?' — Chuyên khoa <strong>'+escHtml(sd.specialty)+'</strong>':'';
+      const allEmpty=(!sd.matched_students||sd.matched_students.length===0)&&(!sd.suggested_students||sd.suggested_students.length===0);
+
+      if(allEmpty){
+        const lbl=document.createElement('div');lbl.className='student-cards-label';
+        lbl.innerHTML='🔍 Sinh viên phù hợp'+spec;
+        wrap.appendChild(lbl);
+        const n=document.createElement('div');n.className='no-students-note';
+        n.innerHTML='⚠️ Chưa có sinh viên phù hợp.<br>Hãy <a href="create_recruitment.php" style="color:#2563eb;font-weight:600">đăng tin tuyển dụng</a> để nhận liên hệ!';
+        wrap.appendChild(n);return wrap;
+      }
+
+      if(sd.matched_students && sd.matched_students.length>0){
+        const lbl=document.createElement('div');lbl.className='student-cards-label';
+        lbl.innerHTML='✅ Sinh viên phù hợp'+spec;
+        wrap.appendChild(lbl);
+        sd.matched_students.forEach(function(s){ wrap.appendChild(buildStudentCard(s)); });
+      }
+
+      if(!sd.matched_students || sd.matched_students.length===0){
+        const lbl=document.createElement('div');lbl.className='student-cards-label';
+        lbl.innerHTML='🔍 Tìm sinh viên'+spec;
+        wrap.appendChild(lbl);
+        const note=document.createElement('div');note.className='no-students-note';
+        note.style.marginBottom='.6rem';
+        note.innerHTML='⚠️ Chưa có sinh viên chuyên về <strong>'+(sd.specialty||'bệnh lý này')+'</strong>.';
+        wrap.appendChild(note);
+      }
+
+      if(sd.suggested_students && sd.suggested_students.length>0){
+        const slbl=document.createElement('div');slbl.className='student-cards-label';
+        slbl.style.marginTop='.6rem';
+        slbl.innerHTML='👥 Sinh viên gợi ý khác';
+        wrap.appendChild(slbl);
+        sd.suggested_students.forEach(function(s){ wrap.appendChild(buildStudentCard(s)); });
+      }
+      return wrap;
+    }
+
+    function buildStudentCard(s){
+      const card=document.createElement('div');card.className='student-card-mini';
+      const mainRow=document.createElement('div');mainRow.className='student-card-main';
+      const av=document.createElement('div');av.className='student-mini-avatar';
+      if(s.avatar){const img=document.createElement('img');img.src=s.avatar;img.alt=s.name;av.appendChild(img);}
+      else{av.textContent='🧑‍⚕️';}
+      if(s.is_online){const dot=document.createElement('span');dot.className='online-badge-lg';av.appendChild(dot);}
+      const info=document.createElement('div');info.className='student-mini-info';
+      const nm=document.createElement('div');nm.className='student-mini-name';
+      nm.textContent=(s.name||'Sinh viên')+(s.verified?' ✅':'');
+      const sc=document.createElement('div');sc.className='student-mini-school';
+      sc.textContent=s.school||s.location||'';
+      const rt=document.createElement('div');rt.className='student-mini-rating';
+      rt.textContent=s.avg_rating>0?'★ '+s.avg_rating.toFixed(1)+' ('+s.rating_count+')':'★ Mới';
+      info.appendChild(nm);info.appendChild(sc);info.appendChild(rt);
+      
+      const acts=document.createElement('div');acts.className='student-mini-actions';
+      const pb=document.createElement('a');pb.className='s-btn profile';pb.href=s.profile_url;pb.target='_top';
+      pb.innerHTML='<i class="bi bi-person-badge"></i> Hồ sơ';
+      const mb=document.createElement('a');mb.className='s-btn msg';mb.href=s.message_url;mb.target='_top';
+      mb.innerHTML='<i class="bi bi-chat-dots-fill"></i> Nhắn tin';
+      mb.onclick=function(e){
+        if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(s.id);}
+        else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(s.id);}
+      };
+      acts.appendChild(pb);acts.appendChild(mb);
+      mainRow.appendChild(av);mainRow.appendChild(info);mainRow.appendChild(acts);
+      card.appendChild(mainRow);
+      
+      if(s.matched_post){
+        const mp=s.matched_post;
+        const box=document.createElement('div');box.className='matched-post-box';
+        const mlbl=document.createElement('div');mlbl.className='matched-post-label';
+        mlbl.innerHTML=s.is_matched
+          ? '<i class="bi bi-file-earmark-text"></i> Bài đăng khớp với yêu cầu của bạn'
+          : '<i class="bi bi-file-earmark-text"></i> Bài đăng ứng tuyển của sinh viên';
+        const mtitle=document.createElement('div');mtitle.className='matched-post-title';
+        mtitle.textContent=mp.post_title||'';
+        const msnip=document.createElement('div');msnip.className='matched-post-snippet';
+        msnip.textContent=mp.post_snippet||'';
+        const mlink=document.createElement('a');mlink.className='matched-post-link';
+        mlink.href=mp.post_url;mlink.target='_top';
+        mlink.innerHTML='<i class="bi bi-box-arrow-up-right"></i> Xem bài đăng';
+        box.appendChild(mlbl);box.appendChild(mtitle);box.appendChild(msnip);box.appendChild(mlink);
+        card.appendChild(box);
+      }
+      return card;
+    }
+
+    function renderRecruitmentCards(rd) {
+      const wrap = document.createElement('div');
+      wrap.className = 'student-cards-wrap'; 
+      const allEmpty = (!rd.matched_posts || rd.matched_posts.length === 0) && (!rd.suggested_posts || rd.suggested_posts.length === 0);
+
+      if (allEmpty) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.innerHTML = '🔍 Tin tuyển dụng phù hợp';
+        wrap.appendChild(lbl);
+        const n = document.createElement('div');
+        n.className = 'no-students-note';
+        n.innerHTML = '⚠️ Chưa có tin tuyển dụng phù hợp với bạn.';
+        wrap.appendChild(n);
+        return wrap;
+      }
+
+      if (rd.matched_posts && rd.matched_posts.length > 0) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.innerHTML = '✅ Việc làm khớp với thế mạnh';
+        wrap.appendChild(lbl);
+        rd.matched_posts.forEach(function(r) { wrap.appendChild(buildRecruitmentCard(r)); });
+      }
+
+      if (rd.suggested_posts && rd.suggested_posts.length > 0) {
+        const slbl = document.createElement('div');
+        slbl.className = 'student-cards-label';
+        slbl.style.marginTop = '.6rem';
+        slbl.innerHTML = '👥 Việc làm khác gợi ý';
+        wrap.appendChild(slbl);
+        rd.suggested_posts.forEach(function(r) { wrap.appendChild(buildRecruitmentCard(r)); });
+      }
+      return wrap;
+    }
+
+    function buildRecruitmentCard(r) {
+      const card = document.createElement('div');
+      card.className = 'student-card-mini'; 
+      const mainRow = document.createElement('div');
+      mainRow.className = 'student-card-main';
+      
+      const av = document.createElement('div');
+      av.className = 'student-mini-avatar';
+      if (r.patient_avatar) {
+        const img = document.createElement('img');
+        img.src = r.patient_avatar; img.alt = r.patient_name;
+        av.appendChild(img);
+      } else { av.textContent = '👤'; }
+      
+      const info = document.createElement('div');
+      info.className = 'student-mini-info';
+      const nm = document.createElement('div');
+      nm.className = 'student-mini-name';
+      nm.textContent = r.patient_name || 'Bệnh nhân';
+      const title = document.createElement('div');
+      title.className = 'student-mini-school';
+      title.style.fontWeight = '700';
+      title.textContent = r.title || '';
+      const salLoc = document.createElement('div');
+      salLoc.className = 'student-mini-school';
+      salLoc.innerHTML = '💵 Lương: ' + r.salary + ' <br>📍 ' + r.location;
+      info.appendChild(nm); info.appendChild(title); info.appendChild(salLoc);
+      
+      const acts = document.createElement('div');
+      acts.className = 'student-mini-actions';
+      const pb = document.createElement('a');
+      pb.className = 's-btn profile'; pb.href = r.post_url; pb.target = '_top';
+      pb.innerHTML = '<i class="bi bi-file-earmark-text"></i> Xem tin';
+      const mb = document.createElement('a');
+      mb.className = 's-btn msg'; mb.href = r.message_url; mb.target = '_top';
+      mb.innerHTML = '<i class="bi bi-chat-dots-fill"></i> Liên hệ';
+      mb.onclick=function(e){
+        var uId=null;
+        var match=r.message_url?r.message_url.match(/user_id=(\d+)/)||r.message_url.match(/user=(\d+)/):null;
+        if(match)uId=parseInt(match[1]);
+        if(uId){
+          if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(uId);}
+          else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(uId);}
+        }
+      };
+      acts.appendChild(pb); acts.appendChild(mb);
+      
+      mainRow.appendChild(av); mainRow.appendChild(info); mainRow.appendChild(acts);
+      card.appendChild(mainRow);
+      
+      if (r.snippet) {
+        const box = document.createElement('div');
+        box.className = 'matched-post-box';
+        box.innerHTML = '<div class="matched-post-snippet">' + escHtml(r.snippet) + '</div>';
+        card.appendChild(box);
+      }
+      return card;
+    }
+
+    function renderPatientCards(pd) {
+      const wrap = document.createElement('div');
+      wrap.className = 'student-cards-wrap';
+      const allEmpty = (!pd.matched_patients || pd.matched_patients.length === 0) &&
+                       (!pd.suggested_patients || pd.suggested_patients.length === 0);
+
+      if (allEmpty) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.innerHTML = '🏥 Bệnh nhân cần hỗ trợ';
+        wrap.appendChild(lbl);
+        const n = document.createElement('div');
+        n.className = 'no-students-note';
+        n.innerHTML = '⚠️ Chưa có bệnh nhân khớp.';
+        wrap.appendChild(n);
+        return wrap;
+      }
+
+      if (pd.matched_patients && pd.matched_patients.length > 0) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.innerHTML = '✅ Bệnh nhân phù hợp với bạn';
+        wrap.appendChild(lbl);
+        pd.matched_patients.forEach(function(p) { wrap.appendChild(buildPatientCard(p)); });
+      }
+
+      if (pd.suggested_patients && pd.suggested_patients.length > 0) {
+        const slbl = document.createElement('div');
+        slbl.className = 'student-cards-label';
+        slbl.style.marginTop = '.6rem';
+        slbl.innerHTML = '👥 Bệnh nhân gợi ý khác';
+        wrap.appendChild(slbl);
+        pd.suggested_patients.forEach(function(p) { wrap.appendChild(buildPatientCard(p)); });
+      }
+      return wrap;
+    }
+
+    function buildPatientCard(p) {
+      const card = document.createElement('div');
+      card.className = 'patient-card-mini';
+      const mainRow = document.createElement('div');
+      mainRow.className = 'student-card-main';
+
+      const av = document.createElement('div');
+      av.className = 'patient-mini-avatar';
+      if (p.avatar) {
+        const img = document.createElement('img');
+        img.src = p.avatar; img.alt = p.name;
+        av.appendChild(img);
+      } else { av.textContent = '👤'; }
+      if (p.is_online) {
+        const dot = document.createElement('span');
+        dot.className = 'online-badge-lg';
+        av.appendChild(dot);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'student-mini-info';
+      const nm = document.createElement('div');
+      nm.className = 'patient-mini-name';
+      nm.textContent = p.name || 'Bệnh nhân';
+      const loc = document.createElement('div');
+      loc.className = 'patient-mini-loc';
+      loc.textContent = p.location ? ('📍 ' + p.location) : '';
+      const postTitle = document.createElement('div');
+      postTitle.className = 'patient-mini-post';
+      if (p.latest_post_title) {
+        const statusBadge = p.latest_post_status === 'open'
+          ? '<span class="patient-post-open">Đang tuyển</span>'
+          : '<span class="patient-post-taken">Đã có người</span>';
+        postTitle.innerHTML = statusBadge + ' ' + escHtml(p.latest_post_title);
+      } else {
+        postTitle.textContent = 'Bệnh nhân trên hệ thống';
+      }
+      info.appendChild(nm);
+      if (p.location) info.appendChild(loc);
+      info.appendChild(postTitle);
+
+      const acts = document.createElement('div');
+      acts.className = 'student-mini-actions';
+      const msgBtn = document.createElement('a');
+      msgBtn.className = 's-btn msg';
+      msgBtn.href = p.message_url; msgBtn.target = '_top';
+      msgBtn.innerHTML = '<i class="bi bi-chat-dots-fill"></i> Nhắn tin';
+      msgBtn.onclick=function(e){
+        if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(p.id);}
+        else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(p.id);}
+      };
+      acts.appendChild(msgBtn);
+
+      if (p.post_url) {
+        const postBtn = document.createElement('a');
+        postBtn.className = 's-btn patient-post';
+        postBtn.href = p.post_url; postBtn.target = '_top';
+        postBtn.innerHTML = '<i class="bi bi-file-earmark-text"></i> Xem tin';
+        acts.appendChild(postBtn);
+      }
+
+      mainRow.appendChild(av); mainRow.appendChild(info); mainRow.appendChild(acts);
+      card.appendChild(mainRow);
+      return card;
+    }
+
+    function renderAdminActionCards(ad) {
+      const wrap = document.createElement('div');
+      wrap.className = 'student-cards-wrap';
+      
+      const hasVerifications = ad.pending_verifications && ad.pending_verifications.length > 0;
+      const hasRequests = ad.pending_requests && ad.pending_requests.length > 0;
+      
+      if (!hasVerifications && !hasRequests) {
+        const emptyNote = document.createElement('div');
+        emptyNote.className = 'no-students-note';
+        emptyNote.innerHTML = '✨ Không có hồ sơ chờ duyệt!';
+        wrap.appendChild(emptyNote);
+        return wrap;
+      }
+
+      if (hasVerifications) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.innerHTML = '🛡️ Sinh viên chờ duyệt xác minh';
+        wrap.appendChild(lbl);
+
+        ad.pending_verifications.forEach(function(v) {
+          const card = document.createElement('div');
+          card.className = 'student-card-mini';
+          let avatarHtml = '<div class="student-mini-avatar">🧑‍⚕️</div>';
+          if (v.avatar) {
+            avatarHtml = `<div class="student-mini-avatar"><img src="${escHtml(v.avatar)}" alt=""></div>`;
+          }
+          card.innerHTML = `
+            <div class="student-card-main">
+              ${avatarHtml}
+              <div class="student-mini-info">
+                <div class="student-mini-name">${escHtml(v.name)}</div>
+                <div class="student-mini-school">${escHtml(v.school || 'Trường Y khoa')}</div>
+              </div>
+              <div class="student-mini-actions">
+                <a class="s-btn profile" href="admin_verifications.php?search=${encodeURIComponent(v.name)}" target="_top">
+                  <i class="bi bi-shield-check"></i> Duyệt
+                </a>
+              </div>
+            </div>
+          `;
+          wrap.appendChild(card);
+        });
+      }
+
+      if (hasRequests) {
+        const lbl = document.createElement('div');
+        lbl.className = 'student-cards-label';
+        lbl.style.marginTop = '.75rem';
+        lbl.innerHTML = 'Yêu cầu đăng bài chờ duyệt';
+        wrap.appendChild(lbl);
+
+        ad.pending_requests.forEach(function(r) {
+          const card = document.createElement('div');
+          card.className = 'student-card-mini';
+          card.innerHTML = `
+            <div class="student-card-main">
+              <div class="student-mini-avatar">👤</div>
+              <div class="student-mini-info">
+                <div class="student-mini-name">${escHtml(r.name)}</div>
+                <div class="student-mini-school">${escHtml(r.email)}</div>
+              </div>
+              <div class="student-mini-actions">
+                <a class="s-btn msg" href="admin_dashboard.php?panel=user-requests" target="_top">
+                  <i class="bi bi-box-arrow-up-right"></i> Xem
+                </a>
+              </div>
+            </div>
+          `;
+          wrap.appendChild(card);
+        });
+      }
+      return wrap;
+    }
+
     // Show typing indicator
     function showTyping() {
         const typingDiv = document.createElement('div');
@@ -601,25 +1085,40 @@ document.addEventListener('DOMContentLoaded', function() {
         if (typing) typing.remove();
     }
     
-    // Send message (AI integration)
+    // Send message (calls api/ai_gemini.php and returns JSON)
     function sendMessage() {
         const message = input.value.trim();
         if (!message) return;
+        
         // Add user message
         addMessage(message, true);
         input.value = '';
+        
         // Show typing indicator
         showTyping();
-        // Gửi lên AI server
-        fetch('ai_chat.php', {
+        
+        // Gọi lên API đối sánh thông minh đồng bộ
+        fetch('api/ai_gemini.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ message })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: message, action: 'chat' })
         })
-        .then(res => res.text())
-        .then(aiReply => {
+        .then(res => res.json())
+        .then(d => {
             hideTyping();
-            addMessage(aiReply, false);
+            if (d.success) {
+                addMessage(
+                  d.reply, 
+                  false, 
+                  d.source, 
+                  d.students || null, 
+                  d.recruitments || null, 
+                  d.admin_data || null, 
+                  d.patients_for_student || null
+                );
+            } else {
+                addMessage('Xin lỗi, hệ thống AI gặp lỗi: ' + (d.error || 'không rõ nguyên nhân'), false);
+            }
         })
         .catch(() => {
             hideTyping();

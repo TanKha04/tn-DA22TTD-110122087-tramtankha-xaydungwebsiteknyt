@@ -64,6 +64,32 @@ $userRole = $_SESSION['role'] ?? 'patient';
 .s-btn.post-btn { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
 .s-btn.post-btn:hover { background:#f59e0b; color:#fff; }
 .no-students-note { font-size:.8rem; color:#94a3b8; font-style:italic; }
+
+/* Patient cards for student AI — màu xanh lá/emerald để phân biệt với student cards */
+.patient-card-mini {
+  display:flex; align-items:flex-start; gap:.75rem;
+  background:linear-gradient(135deg,#f0fdf4,#dcfce7);
+  border:1px solid #86efac; border-radius:14px;
+  padding:.65rem 1rem; margin-bottom:.6rem;
+  transition:all .2s ease; flex-wrap:wrap;
+}
+.patient-card-mini:hover { background:linear-gradient(135deg,#dcfce7,#bbf7d0); transform:translateX(3px); box-shadow:0 4px 16px rgba(16,185,129,.12); }
+.patient-mini-avatar {
+  width:44px; height:44px; border-radius:12px;
+  background:linear-gradient(135deg,#d1fae5,#a7f3d0);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.3rem; flex-shrink:0; overflow:hidden; position:relative;
+}
+.patient-mini-avatar img { width:100%; height:100%; object-fit:cover; border-radius:12px; }
+.patient-mini-name { font-size:.875rem; font-weight:700; color:#064e3b; }
+.patient-mini-loc { font-size:.75rem; color:#047857; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.patient-mini-post { font-size:.75rem; color:#374151; font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.patient-post-open  { color:#16a34a; font-weight:700; font-size:.7rem; background:#dcfce7; padding:.1rem .4rem; border-radius:6px; }
+.patient-post-taken { color:#7c3aed; font-weight:700; font-size:.7rem; background:#ede9fe; padding:.1rem .4rem; border-radius:6px; }
+.s-btn.patient-view { background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; }
+.s-btn.patient-view:hover { background:#10b981; color:#fff; }
+.s-btn.patient-post { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+.s-btn.patient-post:hover { background:#f59e0b; color:#fff; }
 </style>
 </head>
 <body>
@@ -101,8 +127,11 @@ $userRole = $_SESSION['role'] ?? 'patient';
         <button class="cat-btn" onclick="askQuestion('Gợi ý tăng tỷ lệ kết nối thành công')">📊 Đề xuất tối ưu</button>
         <button class="cat-btn" onclick="askQuestion('Mẫu thông báo cảnh cáo tài khoản spam')">✉️ Mẫu thông báo</button>
       <?php elseif ($userRole === 'student'): ?>
-        <button class="cat-btn" onclick="askQuestion('Quy trình thay băng vết thương tại nhà')">🩹 Thay băng tại nhà</button>
-        <button class="cat-btn" onclick="askQuestion('Cách chăm sóc bệnh nhân tai biến phục hồi chức năng')">🧠 Chăm sóc tai biến</button>
+        <button class="cat-btn" onclick="askQuestion('Tôi muốn tìm bệnh nhân cần chăm sóc phục hồi chức năng, gợi ý cho tôi các tin phù hợp')">🔍 Tìm bệnh nhân phù hợp</button>
+        <button class="cat-btn" onclick="askQuestion('Tôi có kinh nghiệm chăm sóc người cao tuổi, có bài đăng nào phù hợp không?')">👴 Chăm sóc người cao tuổi</button>
+        <button class="cat-btn" onclick="askQuestion('Có bệnh nhân nào cần chăm sóc tai biến, đột quỵ gần đây không?')">🧠 Bệnh nhân tai biến</button>
+        <button class="cat-btn" onclick="askQuestion('Tôi giỏi thay băng và vật lý trị liệu, tìm việc làm phù hợp')">🩹 Thay băng & Vật lý trị liệu</button>
+        <button class="cat-btn" onclick="askQuestion('Quy trình thay băng vết thương tại nhà')">📋 Quy trình chăm sóc</button>
         <button class="cat-btn" onclick="askQuestion('Kỹ năng giao tiếp và tạo niềm tin với bệnh nhân')">💬 Kỹ năng giao tiếp</button>
         <button class="cat-btn" onclick="askQuestion('Cách viết hồ sơ năng lực ấn tượng')">📝 Hồ sơ ấn tượng</button>
         <button class="cat-btn" onclick="askQuestion('Lịch sử nhận việc và cách điểm danh')">📅 Lịch sử nhận việc</button>
@@ -148,7 +177,11 @@ $userRole = $_SESSION['role'] ?? 'patient';
       <div class="welcome-screen" id="welcomeScreen">
         <div class="welcome-icon">🩺</div>
         <h2>Xin chào, <?php echo htmlspecialchars($userName); ?>!</h2>
+        <?php if ($userRole === 'student'): ?>
+        <p>Tôi là Trợ lý Y tế AI. Tôi có thể tư vấn kiến thức y khoa, hướng dẫn kỹ năng chăm sóc, và <strong>giúp bạn tìm bệnh nhân phù hợp</strong> với chuyên môn của bạn.</p>
+        <?php else: ?>
         <p>Tôi là Trợ lý Y tế AI. Tôi có thể tư vấn sức khỏe, hướng dẫn sử dụng hệ thống, và giúp bạn tìm sinh viên y khoa phù hợp.</p>
+        <?php endif; ?>
         <div class="welcome-cards">
           <?php if ($userRole === 'admin'): ?>
             <div class="w-card" onclick="askQuestion('Hướng dẫn các công việc quản trị')">
@@ -168,17 +201,17 @@ $userRole = $_SESSION['role'] ?? 'patient';
               <span>Đề xuất tối ưu</span>
             </div>
           <?php elseif ($userRole === 'student'): ?>
+            <div class="w-card" onclick="askQuestion('Tôi muốn tìm bệnh nhân cần chăm sóc, gợi ý tin tuyển dụng phù hợp với tôi')">
+              <i class="bi bi-search-heart-fill" style="color:#3b82f6"></i>
+              <span>Tìm bệnh nhân phù hợp</span>
+            </div>
+            <div class="w-card" onclick="askQuestion('Tôi có kinh nghiệm chăm sóc người cao tuổi và phục hồi chức năng, có bệnh nhân nào cần không?')">
+              <i class="bi bi-hospital-fill" style="color:#10b981"></i>
+              <span>Bệnh nhân cần chăm sóc</span>
+            </div>
             <div class="w-card" onclick="askQuestion('Hướng dẫn quy trình nhận việc và điểm danh')">
               <i class="bi bi-info-circle"></i>
               <span>Quy trình nhận việc</span>
-            </div>
-            <div class="w-card" onclick="askQuestion('Tra cứu kiến thức y khoa lâm sàng')">
-              <i class="bi bi-mortarboard-fill"></i>
-              <span>Kiến thức Y khoa</span>
-            </div>
-            <div class="w-card" onclick="askQuestion('Kỹ năng chăm sóc bệnh nhân tại nhà')">
-              <i class="bi bi-heart-pulse-fill"></i>
-              <span>Kỹ năng chăm sóc</span>
             </div>
             <div class="w-card" onclick="askQuestion('Cách tối ưu hồ sơ ứng tuyển')">
               <i class="bi bi-person-badge-fill"></i>
@@ -210,7 +243,7 @@ $userRole = $_SESSION['role'] ?? 'patient';
 
     <div class="input-area">
       <div class="input-wrap">
-        <input type="text" id="msgInput" placeholder="Nhập câu hỏi về sức khỏe hoặc hệ thống..." maxlength="1000" autocomplete="off">
+        <input type="text" id="msgInput" placeholder="<?php echo $userRole === 'student' ? 'Hỏi về bệnh nhân cần chăm sóc, kỹ năng y tế, hồ sơ...' : 'Nhập câu hỏi về sức khỏe hoặc hệ thống...'; ?>" maxlength="1000" autocomplete="off">
         <button id="sendBtn" onclick="sendMsg()"><i class="bi bi-send-fill"></i></button>
       </div>
       <p class="disclaimer">⚠️ AI chỉ tư vấn sơ bộ, không thay thế bác sĩ chuyên khoa. Trường hợp khẩn cấp hãy gọi 115.</p>
@@ -277,11 +310,11 @@ function startChat(){
   if(!chatStarted){welcomeScreen.style.display='none';messagesArea.style.display='flex';chatStarted=true;}
 }
 
-function addMsg(text,isUser,source,studentsData,recruitmentsData,adminData){
+function addMsg(text,isUser,source,studentsData,recruitmentsData,adminData,patientsForStudentData){
   startChat();
   const d=document.createElement('div');
   d.className='msg '+(isUser?'user':'bot');
-  const av=document.createElement('div');av.className='msg-avatar';av.textContent=isUser?'👤':'%EF%B8%8F';
+  const av=document.createElement('div');av.className='msg-avatar';av.textContent=isUser?'👤':'🩺';
   av.innerHTML = isUser ? '👤' : '🩺';
   const c=document.createElement('div');c.className='msg-content';
   c.innerHTML=formatText(text);
@@ -296,6 +329,9 @@ function addMsg(text,isUser,source,studentsData,recruitmentsData,adminData){
   }
   if(!isUser&&recruitmentsData){
     c.appendChild(renderRecruitmentCards(recruitmentsData));
+  }
+  if(!isUser&&patientsForStudentData){
+    c.appendChild(renderPatientCards(patientsForStudentData));
   }
   if(!isUser&&adminData){
     c.appendChild(renderAdminActionCards(adminData));
@@ -367,6 +403,10 @@ function buildStudentCard(s){
   pb.innerHTML='<i class="bi bi-person-badge"></i> Hồ sơ';
   const mb=document.createElement('a');mb.className='s-btn msg';mb.href=s.message_url;mb.target='_top';
   mb.innerHTML='<i class="bi bi-chat-dots-fill"></i> Nhắn tin';
+  mb.onclick=function(e){
+    if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(s.id);}
+    else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(s.id);}
+  };
   acts.appendChild(pb);acts.appendChild(mb);
   mainRow.appendChild(av);mainRow.appendChild(info);mainRow.appendChild(acts);
   card.appendChild(mainRow);
@@ -374,7 +414,9 @@ function buildStudentCard(s){
     const mp=s.matched_post;
     const box=document.createElement('div');box.className='matched-post-box';
     const mlbl=document.createElement('div');mlbl.className='matched-post-label';
-    mlbl.innerHTML='<i class="bi bi-file-earmark-text"></i> Bài đăng khớp với yêu cầu của bạn';
+    mlbl.innerHTML=s.is_matched
+      ? '<i class="bi bi-file-earmark-text"></i> Bài đăng khớp với yêu cầu của bạn'
+      : '<i class="bi bi-file-earmark-text"></i> Bài đăng ứng tuyển của sinh viên';
     const mtitle=document.createElement('div');mtitle.className='matched-post-title';
     mtitle.textContent=mp.post_title||'';
     const msnip=document.createElement('div');msnip.className='matched-post-snippet';
@@ -390,7 +432,7 @@ function buildStudentCard(s){
 
 function renderRecruitmentCards(rd) {
   const wrap = document.createElement('div');
-  wrap.className = 'student-cards-wrap'; // Tái sử dụng CSS có sẵn
+  wrap.className = 'student-cards-wrap'; 
   const allEmpty = (!rd.matched_posts || rd.matched_posts.length === 0) && (!rd.suggested_posts || rd.suggested_posts.length === 0);
 
   if (allEmpty) {
@@ -428,7 +470,7 @@ function renderRecruitmentCards(rd) {
 
 function buildRecruitmentCard(r) {
   const card = document.createElement('div');
-  card.className = 'student-card-mini'; // Tái sử dụng CSS có sẵn
+  card.className = 'student-card-mini'; 
   
   const mainRow = document.createElement('div');
   mainRow.className = 'student-card-main';
@@ -482,6 +524,15 @@ function buildRecruitmentCard(r) {
   mb.href = r.message_url;
   mb.target = '_top';
   mb.innerHTML = '<i class="bi bi-chat-dots-fill"></i> Liên hệ';
+  mb.onclick=function(e){
+    var uId=null;
+    var match=r.message_url?r.message_url.match(/user_id=(\d+)/)||r.message_url.match(/user=(\d+)/):null;
+    if(match)uId=parseInt(match[1]);
+    if(uId){
+      if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(uId);}
+      else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(uId);}
+    }
+  };
   
   acts.appendChild(pb);
   acts.appendChild(mb);
@@ -498,6 +549,119 @@ function buildRecruitmentCard(r) {
     card.appendChild(box);
   }
   
+  return card;
+}
+
+function renderPatientCards(pd) {
+  const wrap = document.createElement('div');
+  wrap.className = 'student-cards-wrap';
+
+  const allEmpty = (!pd.matched_patients || pd.matched_patients.length === 0) &&
+                   (!pd.suggested_patients || pd.suggested_patients.length === 0);
+
+  if (allEmpty) {
+    const lbl = document.createElement('div');
+    lbl.className = 'student-cards-label';
+    lbl.innerHTML = '🏥 Bệnh nhân cần hỗ trợ';
+    wrap.appendChild(lbl);
+    const n = document.createElement('div');
+    n.className = 'no-students-note';
+    n.innerHTML = '⚠️ Hiện chưa có bệnh nhân nào khớp với thế mạnh của bạn.<br>Hãy cập nhật đầy đủ <a href="edit_profile.php" style="color:#059669;font-weight:600">hồ sơ kỹ năng</a> để được gợi ý tốt hơn!';
+    wrap.appendChild(n);
+    return wrap;
+  }
+
+  if (pd.matched_patients && pd.matched_patients.length > 0) {
+    const lbl = document.createElement('div');
+    lbl.className = 'student-cards-label';
+    lbl.innerHTML = '✅ Bệnh nhân phù hợp với thế mạnh của bạn';
+    wrap.appendChild(lbl);
+    pd.matched_patients.forEach(function(p) { wrap.appendChild(buildPatientCard(p)); });
+  }
+
+  if (pd.suggested_patients && pd.suggested_patients.length > 0) {
+    const slbl = document.createElement('div');
+    slbl.className = 'student-cards-label';
+    slbl.style.marginTop = '.6rem';
+    slbl.innerHTML = '👥 Bệnh nhân khác bạn có thể hỗ trợ';
+    wrap.appendChild(slbl);
+    pd.suggested_patients.forEach(function(p) { wrap.appendChild(buildPatientCard(p)); });
+  }
+  return wrap;
+}
+
+function buildPatientCard(p) {
+  const card = document.createElement('div');
+  card.className = 'patient-card-mini';
+  const mainRow = document.createElement('div');
+  mainRow.className = 'student-card-main';
+
+  // Avatar
+  const av = document.createElement('div');
+  av.className = 'patient-mini-avatar';
+  if (p.avatar) {
+    const img = document.createElement('img');
+    img.src = p.avatar; img.alt = p.name;
+    av.appendChild(img);
+  } else { av.textContent = '👤'; }
+  if (p.is_online) {
+    const dot = document.createElement('span');
+    dot.className = 'online-badge-lg';
+    av.appendChild(dot);
+  }
+
+  // Info
+  const info = document.createElement('div');
+  info.className = 'student-mini-info';
+  const nm = document.createElement('div');
+  nm.className = 'patient-mini-name';
+  nm.textContent = p.name || 'Bệnh nhân';
+
+  const loc = document.createElement('div');
+  loc.className = 'patient-mini-loc';
+  loc.textContent = p.location ? ('📍 ' + p.location) : '';
+
+  const postTitle = document.createElement('div');
+  postTitle.className = 'patient-mini-post';
+  if (p.latest_post_title) {
+    const statusBadge = p.latest_post_status === 'open'
+      ? '<span class="patient-post-open">Đang tuyển</span>'
+      : '<span class="patient-post-taken">Đã có người</span>';
+    postTitle.innerHTML = statusBadge + ' ' + escHtml(p.latest_post_title);
+  } else {
+    postTitle.textContent = 'Bệnh nhân trên hệ thống';
+  }
+
+  info.appendChild(nm);
+  if (p.location) info.appendChild(loc);
+  info.appendChild(postTitle);
+
+  // Actions
+  const acts = document.createElement('div');
+  acts.className = 'student-mini-actions';
+
+  const msgBtn = document.createElement('a');
+  msgBtn.className = 's-btn msg';
+  msgBtn.href = p.message_url; msgBtn.target = '_top';
+  msgBtn.innerHTML = '<i class="bi bi-chat-dots-fill"></i> Nhắn tin';
+  msgBtn.onclick=function(e){
+    if(typeof openDirectChat==='function'){e.preventDefault();openDirectChat(p.id);}
+    else if(window.parent && typeof window.parent.openDirectChat==='function'){e.preventDefault();window.parent.openDirectChat(p.id);}
+  };
+  acts.appendChild(msgBtn);
+
+  if (p.post_url) {
+    const postBtn = document.createElement('a');
+    postBtn.className = 's-btn patient-post';
+    postBtn.href = p.post_url; postBtn.target = '_top';
+    postBtn.innerHTML = '<i class="bi bi-file-earmark-text"></i> Xem tin';
+    acts.appendChild(postBtn);
+  }
+
+  mainRow.appendChild(av);
+  mainRow.appendChild(info);
+  mainRow.appendChild(acts);
+  card.appendChild(mainRow);
   return card;
 }
 
@@ -611,7 +775,7 @@ function sendMsg(){
   .then(r=>r.json()).then(d=>{
     hideTyping();
     if(d.success) {
-      addMsg(d.reply,false,d.source,d.students||null,d.recruitments||null,d.admin_data||null);
+      addMsg(d.reply,false,d.source,d.students||null,d.recruitments||null,d.admin_data||null,d.patients_for_student||null);
       loadSidebarHistory();
     } else {
       addMsg('Xin lỗi, có lỗi xảy ra.',false,'fallback');
@@ -641,7 +805,15 @@ function loadActiveSession(){
     if(d.success && d.history && d.history.length > 0){
       messagesArea.innerHTML = '';
       d.history.forEach(msg => {
-        addMsg(msg.text, msg.role === 'user', msg.source || null, null, null, null);
+        addMsg(
+          msg.text, 
+          msg.role === 'user', 
+          msg.source || null, 
+          msg.students || null, 
+          msg.recruitments || null, 
+          msg.admin_data || null, 
+          msg.patients_for_student || null
+        );
       });
     }
   }).catch(err => console.error("Error loading active session: ", err));
@@ -698,7 +870,15 @@ function switchConversation(id){
       messagesArea.innerHTML = '';
       if(d.history && d.history.length > 0){
         d.history.forEach(msg => {
-          addMsg(msg.text, msg.role === 'user', msg.source || null, null, null, null);
+          addMsg(
+            msg.text, 
+            msg.role === 'user', 
+            msg.source || null, 
+            msg.students || null, 
+            msg.recruitments || null, 
+            msg.admin_data || null, 
+            msg.patients_for_student || null
+          );
         });
       } else {
         messagesArea.innerHTML = '<div style="text-align:center;padding:2rem;width:100%;color:#64748b;">Bắt đầu cuộc trò chuyện mới! 😊</div>';

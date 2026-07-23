@@ -20,7 +20,7 @@ if ($backParam === 'messages') {
 if (!$isEmbed) {
     $role = $_SESSION['role'] ?? '';
     if ($role === 'patient') {
-        header('Location: dashboard_patient.php?section=notifications&title=Tin%20Nhắn');
+        header('Location: dashboard_patient.php?section=chat&title=Tin%20nhắn');
         exit;
     } elseif ($role === 'student') {
         header('Location: dashboard_student.php?section=chat&title=Tin%20nhắn');
@@ -807,6 +807,26 @@ if (!$isEmbed) {
 
 <?php if ($isEmbed): ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Khi đang embed trong dashboard, intercept click vào conversation card
+// để parent dashboard có thể cập nhật URL (giữ chat khi F5)
+document.addEventListener('DOMContentLoaded', function() {
+    var cards = document.querySelectorAll('.conversation-card');
+    cards.forEach(function(card) {
+        card.addEventListener('click', function(e) {
+            if (window.parent && window.parent !== window) {
+                var href = card.getAttribute('href') || '';
+                var match = href.match(/[?&]user_id=(\d+)/);
+                if (match) {
+                    var userId = match[1];
+                    // Báo parent cập nhật URL để F5 mở lại đúng chat
+                    window.parent.postMessage({ type: 'chat_open', user_id: userId }, '*');
+                }
+            }
+        });
+    });
+});
+</script>
 </body>
 </html>
 <?php else: ?>

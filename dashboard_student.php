@@ -852,6 +852,18 @@ function showSection(sectionId, title, fromSection) {
         currentActiveSectionId = sectionId;
     }
     console.log('showSection called:', sectionId, title);
+
+    // === Cập nhật URL để F5 giữ nguyên section ===
+    var persistSections = ['chat', 'view-profile', 'view-post', 'edit-post'];
+    if (persistSections.indexOf(sectionId) === -1) {
+        var newUrl = window.location.pathname;
+        if (sectionId && sectionId !== 'welcome') {
+            newUrl += '?section=' + encodeURIComponent(sectionId);
+            if (title) newUrl += '&title=' + encodeURIComponent(title);
+        }
+        history.pushState({ section: sectionId, title: title }, title || '', newUrl);
+    }
+    // === Kết thúc cập nhật URL ===
     
     // Ẩn tất cả sections
     document.querySelectorAll('.dashboard-section, .dashboard-welcome-section').forEach(function(el) {
@@ -906,7 +918,7 @@ function showSection(sectionId, title, fromSection) {
                 };
                 // Luôn load src nếu có trong mapping
                 if (iframeSrc[sectionId]) {
-                    var targetSrc = iframeSrc[sectionId];
+                    var targetSrc = sessionStorage.getItem('iframe_url_' + sectionId) || iframeSrc[sectionId];
                     if (fromSection) {
                         var separator = targetSrc.indexOf('?') !== -1 ? '&' : '?';
                         targetSrc += separator + 'back=' + encodeURIComponent(fromSection);
@@ -924,7 +936,8 @@ function showSection(sectionId, title, fromSection) {
     document.querySelectorAll('.sidebar-menu-item').forEach(function(item) {
         item.classList.remove('active');
     });
-    var activeItem = document.querySelector('.sidebar-menu-item[data-section="' + sectionId + '"]');
+    var menuSection = sectionId === 'chat' ? 'messages' : sectionId;
+    var activeItem = document.querySelector('.sidebar-menu-item[data-section="' + menuSection + '"]');
     if (activeItem) {
         activeItem.classList.add('active');
     }
@@ -940,6 +953,25 @@ function showSection(sectionId, title, fromSection) {
     
     return false;
 }
+
+// Xử lý nút Back/Forward của trình duyệt
+window.addEventListener('popstate', function(e) {
+    if (e.state && e.state.section) {
+        showSection(e.state.section, e.state.title || '');
+    } else {
+        showSection('welcome', 'Bảng điều khiển');
+    }
+});
+
+// Nhận postMessage từ iframe (conversations.php) khi user mở một cuộc chat cụ thể
+// Cập nhật URL để F5 sẽ mở lại đúng cuộc trò chuyện
+window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'chat_open' && e.data.user_id) {
+        var userId = e.data.user_id;
+        var newUrl = window.location.pathname + '?chat_user_id=' + userId;
+        history.pushState({ chat_user_id: userId }, 'Tin nhắn', newUrl);
+    }
+});
 
 function openUserProfileInDashboard(profileUrl) {
     let url = profileUrl;
@@ -1244,12 +1276,50 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // === Lưu và khôi phục trạng thái Iframe khi F5 ===
+    document.querySelectorAll('.dashboard-section iframe').forEach(function(iframe) {
+        var sectionEl = iframe.closest('.dashboard-section');
+        if (!sectionEl) return;
+        var sectionId = sectionEl.id.replace('section-', '');
+        
+        iframe.addEventListener('load', function() {
+            try {
+                if (iframe.contentWindow && iframe.contentWindow.location) {
+                    var currentUrl = iframe.contentWindow.location.pathname + iframe.contentWindow.location.search;
+                    if (currentUrl && currentUrl !== 'about:blank' && !currentUrl.includes('logout.php')) {
+                        sessionStorage.setItem('iframe_url_' + sectionId, currentUrl);
+                    }
+                }
+            } catch (e) {
+                // Bỏ qua lỗi CORS nếu có
+            }
+        });
+    });
+
+    // Reset lại URL lưu trữ khi người dùng chủ động click menu
+    document.querySelectorAll('.sidebar-menu-item').forEach(function(item) {
+        item.addEventListener('click', function() {
+            var sectionId = item.getAttribute('data-section');
+            if (sectionId) {
+                sessionStorage.removeItem('iframe_url_' + sectionId);
+            }
+        });
+    });
+    // === Kết thúc logic lưu trạng thái Iframe ===
+
+    // Reset các ô nhập tìm kiếm để tránh trình duyệt tự khôi phục dữ liệu cũ khi F5 (Form Recovery)
+    var favSearchStudent = document.getElementById('favoritesSearch');
+    if (favSearchStudent) favSearchStudent.value = '';
+
     // Auto-open chat or section from query parameters
     <?php if (isset($_GET['chat_user_id'])): ?>
         openDirectChat(<?php echo (int)$_GET['chat_user_id']; ?>);
     <?php endif; ?>
     <?php if (isset($_GET['section'])): ?>
         showSection(<?php echo json_encode($_GET['section']); ?>, <?php echo json_encode($_GET['title'] ?? 'Bảng điều khiển'); ?>);
+    <?php else: ?>
+        // Ghi trạng thái ban đầu vào history để popstate hoạt động đúng
+        history.replaceState({ section: 'welcome', title: 'Bảng điều khiển' }, 'Bảng điều khiển', window.location.href);
     <?php endif; ?>
 });
 </script>
@@ -3763,7 +3833,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="favorites-search-box mb-4">
                     <div class="search-input-wrapper">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" id="favoritesSearch" class="favorites-search-input" placeholder="Tìm kiếm trong danh sách yêu thích..." onkeyup="filterFavorites()">
+                        <input type="text" id="favoritesSearch" name="favoritesSearch" autocomplete="off" class="favorites-search-input" placeholder="Tìm kiếm trong danh sách yêu thích..." onkeyup="filterFavorites()">
                         <span class="search-count"><?php echo count($favoritePosts); ?> tin</span>
                     </div>
                 </div>
